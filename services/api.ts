@@ -2,7 +2,6 @@ import { Platform } from 'react-native';
 import Purchases from 'react-native-purchases';
 import { MealRecord } from '../types/nutrition';
 import { useAppStore } from './storage';
-import pricingConfig from '../config/pricing.json';
 import { interpretMealResponse, SNAP_WAIT_MS } from './mealRead';
 import { cookingOilGrams, totalsWithOil } from './oilMath';
 
@@ -112,10 +111,8 @@ export async function analyzeMealImage(params: AnalyzeMealParams): Promise<Omit<
   // Service Layer Security Gate: Verify quota before making any AI network requests
   const state = useAppStore.getState();
   const isFreeTier = !state.profile.is_pro_subscriber;
-  const todayScanCount = state.getTodayScanCount();
-  const dailyLimit = pricingConfig.free_tier?.daily_snap_limit ?? 1;
 
-  if (isFreeTier && todayScanCount >= dailyLimit) {
+  if (!state.canLogAnotherMeal()) {
     throw new Error('QUOTA_EXCEEDED');
   }
 

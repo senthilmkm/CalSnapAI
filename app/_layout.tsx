@@ -39,6 +39,7 @@ export default function RootLayout() {
 
         // Listen for subscription status updates
         Purchases.addCustomerInfoUpdateListener((info) => {
+          if (!info || !info.entitlements || !info.entitlements.active) return;
           const proEntitlement = info.entitlements.active['pro_access'];
           const isPro = typeof proEntitlement !== 'undefined';
           let tier: 'annual' | 'monthly' | 'free' = 'free';

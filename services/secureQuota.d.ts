@@ -1,6 +1,7 @@
 export interface MealQuotaRecord {
   day: string;
   count: number;
+  lifetimeLogs: number;
   lastLogTimestamp: string;
   lastLaunchPaywallDay: string;
   launchPaywallSeen: boolean;

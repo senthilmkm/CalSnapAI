@@ -32,7 +32,7 @@ export function StaplesBar({ selectedDateStr }: StaplesBarProps) {
 
   const [modalVisible, setModalVisible] = useState(false);
   const [paywallVisible, setPaywallVisible] = useState(false);
-  const [paywallReason, setPaywallReason] = useState<'second_meal' | 'upgrade'>('second_meal');
+  const [paywallReason, setPaywallReason] = useState<'second_meal' | 'upgrade' | 'free_logs_used'>('free_logs_used');
   const stapleTapLock = useRef(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [recentLoggedMealId, setRecentLoggedMealId] = useState<string | null>(null);
@@ -53,7 +53,7 @@ export function StaplesBar({ selectedDateStr }: StaplesBarProps) {
     if (!gate.allowed) {
       if (gate.reason === 'pending') return;
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-      setPaywallReason('second_meal');
+      setPaywallReason('free_logs_used');
       setPaywallVisible(true);
       return;
     }
@@ -78,7 +78,7 @@ export function StaplesBar({ selectedDateStr }: StaplesBarProps) {
       deleteMeal(recentLoggedMealId);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       const stillFree = !useAppStore.getState().profile.is_pro_subscriber;
-      setToastMessage(stillFree ? "Removed. Today's free meal stays used." : null);
+      setToastMessage(stillFree ? 'Removed. That free log stays used.' : null);
       setRecentLoggedMealId(null);
       if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
       if (stillFree) {

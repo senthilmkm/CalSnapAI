@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, Modal, TouchableOpacity, ScrollView, StyleSheet, ActivityIndicator, Alert, Platform, Linking } from 'react-native';
-import { X, Check, Zap, ShieldCheck, Sparkles, RefreshCw, Flame, Sliders, FileText, Calendar } from 'lucide-react-native';
+import { X, Check, Zap, ShieldCheck, Sparkles, RefreshCw, Flame, Sliders, FileText, Calendar, Bell, LockOpen } from 'lucide-react-native';
 import Purchases, { PurchasesPackage } from 'react-native-purchases';
 import { useAppStore } from '../services/storage';
 import pricingConfig from '../config/pricing.json';
@@ -34,18 +34,21 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({ visible, onClose, re
     }
   }, [visible]);
 
-  const fetchOfferings = async () => {
+  const fetchOfferings = async (): Promise<{ monthly?: PurchasesPackage; annual?: PurchasesPackage }> => {
     try {
       const offerings = await Purchases.getOfferings();
       if (offerings.current !== null) {
-        setPackages({
+        const loaded = {
           monthly: offerings.current.monthly || undefined,
           annual: offerings.current.annual || undefined,
-        });
+        };
+        setPackages(loaded);
+        return loaded;
       }
     } catch (e) {
       console.warn('RevenueCat fetchOfferings warning:', e);
     }
+    return {};
   };
 
   const handleStartTrial = async () => {
@@ -53,7 +56,16 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({ visible, onClose, re
 
     try {
       if (Platform.OS === 'ios') {
-        const pkgToPurchase = selectedPlan === 'annual' ? packages.annual : packages.monthly;
+        let pkgToPurchase = selectedPlan === 'annual' ? packages.annual : packages.monthly;
+        if (!pkgToPurchase) {
+          for (let attempt = 0; attempt < 2 && !pkgToPurchase; attempt++) {
+            if (attempt > 0) {
+              await new Promise((resolve) => setTimeout(resolve, 400));
+            }
+            const loaded = await fetchOfferings();
+            pkgToPurchase = selectedPlan === 'annual' ? loaded.annual : loaded.monthly;
+          }
+        }
         if (!pkgToPurchase) {
           Alert.alert('Store Unavailable', 'Subscription plans are currently loading from the App Store. Please check your network connection and try again.');
           return;
@@ -123,13 +135,21 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({ visible, onClose, re
     }
   };
 
+  const logsAreUsed = reason === 'free_logs_used';
+
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      animationType="slide"
+      presentationStyle={logsAreUsed ? 'fullScreen' : 'pageSheet'}
+      onRequestClose={logsAreUsed ? () => {} : onClose}
+    >
       <View style={styles.container}>
-        {/* Close Button */}
-        <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
-          <X size={24} color="#64748B" />
-        </TouchableOpacity>
+        {!logsAreUsed && (
+          <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
+            <X size={24} color="#64748B" />
+          </TouchableOpacity>
+        )}
 
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
           {/* Header Badge */}
@@ -172,6 +192,46 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({ visible, onClose, re
                 </View>
               </View>
             ))}
+          </View>
+
+          {/* 7-Day Free Trial Timeline */}
+          <View style={styles.timelineCard}>
+            <Text style={styles.timelineHeading}>How your {copy.trialDays}-day free trial works</Text>
+            <View style={styles.timelineRow}>
+              <View style={styles.timelineTrackCol}>
+                <View style={[styles.timelineDot, { backgroundColor: '#4F46E5' }]}>
+                  <LockOpen size={13} color="#FFF" />
+                </View>
+                <View style={styles.timelineLine} />
+              </View>
+              <View style={styles.timelineTextCol}>
+                <Text style={styles.timelineTitle}>Today: Instant Full Access</Text>
+                <Text style={styles.timelineDesc}>Unlimited AI photo & barcode scans, oil sliders & calorie banking. $0.00 charged.</Text>
+              </View>
+            </View>
+            <View style={styles.timelineRow}>
+              <View style={styles.timelineTrackCol}>
+                <View style={[styles.timelineDot, { backgroundColor: '#F59E0B' }]}>
+                  <Bell size={13} color="#FFF" />
+                </View>
+                <View style={styles.timelineLine} />
+              </View>
+              <View style={styles.timelineTextCol}>
+                <Text style={styles.timelineTitle}>Day {Math.max(1, copy.trialDays - 2)}: Friendly Reminder</Text>
+                <Text style={styles.timelineDesc}>Check your progress before your trial ends — zero surprises.</Text>
+              </View>
+            </View>
+            <View style={styles.timelineRow}>
+              <View style={styles.timelineTrackCol}>
+                <View style={[styles.timelineDot, { backgroundColor: '#10B981' }]}>
+                  <Check size={13} color="#FFF" />
+                </View>
+              </View>
+              <View style={[styles.timelineTextCol, { paddingBottom: 0 }]}>
+                <Text style={styles.timelineTitle}>Day {copy.trialDays}: Trial Ends</Text>
+                <Text style={styles.timelineDesc}>Continue automatically or cancel in 1 tap before Day {copy.trialDays} and pay $0.</Text>
+              </View>
+            </View>
           </View>
 
           {/* Pricing Selection */}
@@ -225,6 +285,12 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({ visible, onClose, re
             </TouchableOpacity>
           </View>
 
+          {/* No Payment Due Now Reassurance */}
+          <View style={styles.noPayPill}>
+            <Check size={15} color="#059669" strokeWidth={3} />
+            <Text style={styles.noPayText}>No Payment Due Now • Cancel anytime in 1 tap</Text>
+          </View>
+
           {/* Main CTA */}
           <TouchableOpacity style={styles.ctaBtn} onPress={handleStartTrial} disabled={loading} activeOpacity={0.85}>
             {loading ? (
@@ -233,9 +299,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({ visible, onClose, re
               <>
                 <Zap size={20} color="#FFF" style={{ marginRight: 8 }} />
                 <Text style={styles.ctaText}>
-                  {selectedPlan === 'annual'
-                    ? `Start ${pricingConfig.annual.trial_days}-Day Free Trial — Then ${packages.annual?.product.priceString || pricingConfig.annual.display_price}/yr`
-                    : `Start ${pricingConfig.monthly.trial_days}-Day Free Trial — Then ${packages.monthly?.product.priceString || pricingConfig.monthly.display_price}/mo`}
+                  Start {selectedPlan === 'annual' ? pricingConfig.annual.trial_days : pricingConfig.monthly.trial_days}-Day Free Trial
                 </Text>
               </>
             )}
@@ -245,8 +309,8 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({ visible, onClose, re
             <ShieldCheck size={16} color="#10B981" />
             <Text style={styles.guaranteeText}>
               {selectedPlan === 'annual'
-                ? `${pricingConfig.annual.trial_days} days free, then renews annually. Cancel anytime in 1 tap.`
-                : `${pricingConfig.monthly.trial_days} days free, then renews monthly. Cancel anytime in 1 tap.`}
+                ? `${pricingConfig.annual.trial_days} days free, then ${packages.annual?.product.priceString || pricingConfig.annual.display_price}/year (${pricingConfig.annual.monthly_equivalent}).`
+                : `${pricingConfig.monthly.trial_days} days free, then ${packages.monthly?.product.priceString || pricingConfig.monthly.display_price}/month.`}
             </Text>
           </View>
 
@@ -296,6 +360,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: 24,
     paddingTop: 40,
+    paddingBottom: 36,
     alignItems: 'center',
   },
   badgeRow: {
@@ -446,6 +511,76 @@ const styles = StyleSheet.create({
   selectedRadio: {
     backgroundColor: '#4F46E5',
     borderColor: '#4F46E5',
+  },
+  timelineCard: {
+    width: '100%',
+    backgroundColor: '#F8FAFC',
+    borderRadius: 18,
+    padding: 16,
+    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  timelineHeading: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#0F172A',
+    marginBottom: 14,
+  },
+  timelineRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    gap: 12,
+  },
+  timelineTrackCol: {
+    alignItems: 'center',
+    width: 26,
+  },
+  timelineDot: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  timelineLine: {
+    flex: 1,
+    width: 2,
+    backgroundColor: '#CBD5E1',
+    marginVertical: 3,
+  },
+  timelineTextCol: {
+    flex: 1,
+    paddingBottom: 14,
+  },
+  timelineTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#0F172A',
+    marginBottom: 2,
+  },
+  timelineDesc: {
+    fontSize: 12,
+    lineHeight: 17,
+    color: '#64748B',
+  },
+  noPayPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+    borderRadius: 20,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    marginBottom: 12,
+    gap: 6,
+  },
+  noPayText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#065F46',
   },
   ctaBtn: {
     width: '100%',

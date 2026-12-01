@@ -19,10 +19,17 @@ function emptyQuota() {
   return {
     day: '',
     count: 0,
+    lifetimeLogs: 0,
     lastLogTimestamp: '',
     lastLaunchPaywallDay: '',
     launchPaywallSeen: false,
   };
+}
+
+function readLifetime(raw) {
+  const n = Number(raw && raw.lifetimeLogs);
+  if (!Number.isFinite(n) || n < 0) return 0;
+  return Math.floor(n);
 }
 
 function readCount(raw) {
@@ -40,6 +47,7 @@ function normalizeQuota(raw) {
     day: typeof daySource === 'string' ? daySource : '',
     count: readCount(raw),
     lastLogTimestamp: typeof timestampSource === 'string' ? timestampSource : '',
+    lifetimeLogs: readLifetime(raw),
     lastLaunchPaywallDay: typeof raw.lastLaunchPaywallDay === 'string' ? raw.lastLaunchPaywallDay : '',
     launchPaywallSeen: raw.launchPaywallSeen === true,
   };
@@ -104,6 +112,7 @@ function stricterQuota(ledger, profileQuota, now) {
     day: chosen.day,
     count: chosen.count,
     lastLogTimestamp: chosen.lastLogTimestamp,
+    lifetimeLogs: Math.max(a.lifetimeLogs, b.lifetimeLogs),
     lastLaunchPaywallDay: a.lastLaunchPaywallDay || b.lastLaunchPaywallDay || '',
     launchPaywallSeen: a.launchPaywallSeen === true || b.launchPaywallSeen === true,
   };
@@ -118,10 +127,12 @@ function applyIncrement(quota, now) {
   const today = localDayKey(now);
   const nowMs = now.getTime();
   const iso = now.toISOString();
+  const lifetimeLogs = q.lifetimeLogs + 1;
   if (isClockRolledBack(q, nowMs) || isFutureDay(q, today)) {
     return {
       ...q,
       count: Math.max(1, q.count || 1) + 1,
+      lifetimeLogs,
       lastLogTimestamp: q.lastLogTimestamp || iso,
     };
   }
@@ -130,6 +141,7 @@ function applyIncrement(quota, now) {
     ...q,
     day: today,
     count: base + 1,
+    lifetimeLogs,
     lastLogTimestamp: iso,
   };
 }
@@ -139,6 +151,26 @@ function dailyLimitFromConfig(config) {
   const n = Number(raw);
   if (!Number.isFinite(n) || n < 1) return DEFAULT_DAILY_LIMIT;
   return Math.floor(n);
+}
+
+const DEFAULT_LIFETIME_LIMIT = 2;
+
+function lifetimeLimitFromConfig(config) {
+  const raw = config && config.free_tier ? config.free_tier.lifetime_log_limit : undefined;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < 1) return DEFAULT_LIFETIME_LIMIT;
+  return Math.floor(n);
+}
+
+function canUseLifetimeLog(params) {
+  const isPro = Boolean(params && params.isPro);
+  if (isPro) return { allowed: true, reason: 'pro' };
+  const requested = params && Number(params.limit);
+  const limit = Number.isFinite(requested) ? Math.floor(requested) : DEFAULT_LIFETIME_LIMIT;
+  const safeLimit = limit < 1 ? DEFAULT_LIFETIME_LIMIT : limit;
+  const used = normalizeQuota(params ? params.quota : null).lifetimeLogs;
+  if (used >= safeLimit) return { allowed: false, reason: 'limit', count: used };
+  return { allowed: true, reason: 'free', count: used };
 }
 
 function canConsume(params) {
@@ -179,7 +211,7 @@ function withLaunchPrompt(quota, today) {
 function paywallCopy(reason, config) {
   const days = (config && config.annual && config.annual.trial_days) || (config && config.monthly && config.monthly.trial_days) || 7;
   const free = (config && config.free_tier) || {};
-  const detail = free.limit_detail || 'Free includes 1 meal log each day. That can be a photo snap, a barcode, a quick add, or a staple. Logging another meal today starts a 7-day free trial. You pay nothing today. Cancel anytime before the trial ends.';
+  const detail = free.limit_detail || '2 free food logs, total. Not 2 per day. A photo, a barcode, a quick add, or a staple each uses one of those 2. Log number 3 starts a 7-day free trial. You pay nothing today. Cancel anytime before the trial ends.';
   const library = {
     launch: {
       headline: free.launch_headline || 'One free meal a day',
@@ -196,6 +228,10 @@ function paywallCopy(reason, config) {
     upgrade: {
       headline: (config && config.paywall_headline) || 'Unlock CalSnap AI Pro',
       subheadline: (config && config.paywall_subheadline) || 'Zero-friction food logging, weekly calorie banking, and interactive oil sliders.',
+    },
+    free_logs_used: {
+      headline: free.free_logs_headline || 'Your 2 free food logs are used',
+      subheadline: free.free_logs_subheadline || 'A photo, a barcode, a quick add, or a staple each used one. Start the 7-day free trial to log the next meal. You pay nothing today.',
     },
   };
   const chosen = library[reason] || library.upgrade;
@@ -216,7 +252,7 @@ function displayPrice(config, tier) {
 
 function getActivePlanLabel(profile, config) {
   if (!profile || !profile.is_pro_subscriber) {
-    return (config && config.free_tier && config.free_tier.label) || 'Free Tier (1 meal log / day)';
+    return (config && config.free_tier && config.free_tier.label) || 'Free Tier (2 food logs total)';
   }
   if (profile.subscription_tier === 'annual') {
     return `🎉 Active Plan: CalSnap AI Pro Annual (${displayPrice(config, 'annual')}/year)`;
@@ -230,6 +266,7 @@ function getActivePlanLabel(profile, config) {
 module.exports = {
   CLOCK_SKEW_MS,
   DEFAULT_DAILY_LIMIT,
+  DEFAULT_LIFETIME_LIMIT,
   localDayKey,
   emptyQuota,
   normalizeQuota,
@@ -240,6 +277,8 @@ module.exports = {
   sealQuota,
   applyIncrement,
   dailyLimitFromConfig,
+  lifetimeLimitFromConfig,
+  canUseLifetimeLog,
   canConsume,
   shouldShowLaunchPaywall,
   shouldShowPaywallAfterOnboarding,

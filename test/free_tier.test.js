@@ -11,6 +11,8 @@ const {
   applyIncrement,
   dailyLimitFromConfig,
   canConsume,
+  canUseLifetimeLog,
+  lifetimeLimitFromConfig,
   shouldShowLaunchPaywall,
   shouldShowPaywallAfterOnboarding,
   withLaunchPrompt,
@@ -32,7 +34,11 @@ assert.strictEqual(localDayKey(now), '2026-11-13');
 assert.strictEqual(localDayKey(now.toISOString()), '2026-11-13');
 
 // empty + normalize
-assert.deepStrictEqual(emptyQuota(), { day: '', count: 0, lastLogTimestamp: '', lastLaunchPaywallDay: '', launchPaywallSeen: false });
+assert.deepStrictEqual(emptyQuota(), { day: '', count: 0, lifetimeLogs: 0, lastLogTimestamp: '', lastLaunchPaywallDay: '', launchPaywallSeen: false });
+assert.strictEqual(normalizeQuota({ lifetimeLogs: 'nope' }).lifetimeLogs, 0);
+assert.strictEqual(normalizeQuota({ lifetimeLogs: -3 }).lifetimeLogs, 0);
+assert.strictEqual(normalizeQuota({ lifetimeLogs: 2.8 }).lifetimeLogs, 2);
+assert.strictEqual(normalizeQuota({ count: 4 }).lifetimeLogs, 0);
 assert.deepStrictEqual(normalizeQuota(null), emptyQuota());
 assert.deepStrictEqual(normalizeQuota('nope'), emptyQuota());
 assert.strictEqual(normalizeQuota({ count: 'nope' }).count, 0);
@@ -156,7 +162,7 @@ assert.strictEqual(withLaunchPrompt(first, today).count, 1);
 // paywall copy, including the fallback text used before a trial starts
 const launchCopy = paywallCopy('launch', pricing);
 assert.strictEqual(launchCopy.defaultPlan, 'annual');
-assert.ok(launchCopy.detail.includes('1 meal log'));
+assert.ok(launchCopy.detail.includes('2 free food logs'));
 assert.ok(launchCopy.detail.includes('7-day'));
 assert.strictEqual(launchCopy.headline, pricing.free_tier.launch_headline);
 const secondCopy = paywallCopy('second_meal', pricing);
@@ -176,11 +182,45 @@ assert.ok(monthlyOnly.subheadline.includes('calorie banking'));
 
 // plan labels
 assert.strictEqual(getActivePlanLabel(null, pricing), pricing.free_tier.label);
-assert.strictEqual(getActivePlanLabel({ is_pro_subscriber: false }, null), 'Free Tier (1 meal log / day)');
+assert.strictEqual(getActivePlanLabel({ is_pro_subscriber: false }, null), 'Free Tier (2 food logs total)');
 assert.ok(getActivePlanLabel({ is_pro_subscriber: true, subscription_tier: 'annual' }, pricing).includes(pricing.annual.display_price));
 assert.ok(getActivePlanLabel({ is_pro_subscriber: true, subscription_tier: 'monthly' }, pricing).includes(pricing.monthly.display_price));
 assert.strictEqual(getActivePlanLabel({ is_pro_subscriber: true }, pricing), '🎉 Active Plan: CalSnap AI Pro (Unlimited AI Scans)');
 assert.ok(getActivePlanLabel({ is_pro_subscriber: true, subscription_tier: 'annual' }, null).includes('$49.99'));
 assert.ok(getActivePlanLabel({ is_pro_subscriber: true, subscription_tier: 'monthly' }, {}).includes('$9.99'));
+
+assert.strictEqual(lifetimeLimitFromConfig(pricing), 2);
+assert.strictEqual(lifetimeLimitFromConfig(null), 2);
+assert.strictEqual(lifetimeLimitFromConfig({ free_tier: { lifetime_log_limit: 0 } }), 2);
+assert.strictEqual(lifetimeLimitFromConfig({ free_tier: { lifetime_log_limit: 'no' } }), 2);
+assert.strictEqual(lifetimeLimitFromConfig({ free_tier: { lifetime_log_limit: '4' } }), 4);
+
+const none = canUseLifetimeLog();
+assert.strictEqual(none.allowed, true);
+assert.strictEqual(none.reason, 'free');
+assert.strictEqual(none.count, 0);
+assert.deepStrictEqual(canUseLifetimeLog({ isPro: true, quota: { lifetimeLogs: 9 } }), { allowed: true, reason: 'pro' });
+assert.strictEqual(canUseLifetimeLog({ quota: { lifetimeLogs: 1 }, limit: 2 }).allowed, true);
+assert.strictEqual(canUseLifetimeLog({ quota: { lifetimeLogs: 2 }, limit: 2 }).reason, 'limit');
+assert.strictEqual(canUseLifetimeLog({ quota: { lifetimeLogs: 1 }, limit: 0 }).allowed, true);
+assert.strictEqual(canUseLifetimeLog({ quota: { lifetimeLogs: -4 } }).allowed, true);
+
+const dayOne = applyIncrement(emptyQuota(), now);
+const nextDay = new Date(2026, 10, 14, 9, 0, 0);
+const dayTwo = applyIncrement(dayOne, nextDay);
+assert.strictEqual(dayTwo.lifetimeLogs, 2);
+assert.strictEqual(dayTwo.count, 1);
+const kept = applyIncrement(quota({ lifetimeLogs: 2, day: '2099-01-01', count: 1, lastLogTimestamp: futureStamp }), now);
+assert.strictEqual(kept.lifetimeLogs, 3);
+const sealedLifetime = sealQuota(quota({ lifetimeLogs: 2, day: today, count: 1 }), { daily_scans_count: 0 }, now);
+assert.strictEqual(sealedLifetime.lifetimeLogs, 2);
+assert.strictEqual(stricterQuota(quota({ lifetimeLogs: 1 }), quota({ lifetimeLogs: 2 }), now).lifetimeLogs, 2);
+
+const usedCopy = paywallCopy('free_logs_used', pricing);
+assert.strictEqual(usedCopy.headline, 'Your 2 free food logs are used');
+assert.ok(usedCopy.subheadline.includes('A photo, a barcode, a quick add, or a staple'));
+assert.ok(usedCopy.subheadline.includes('You pay nothing today'));
+const usedFallback = paywallCopy('free_logs_used', null);
+assert.strictEqual(usedFallback.headline, 'Your 2 free food logs are used');
 
 console.log('free tier rules: all branches passed');

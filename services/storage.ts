@@ -6,8 +6,9 @@ import pricingConfig from '../config/pricing.json';
 import type { MealQuota } from './freeTier';
 import {
   applyIncrement,
-  dailyLimitFromConfig,
+  canUseLifetimeLog,
   displayedLogCount,
+  lifetimeLimitFromConfig,
   localDayKey,
   profileToQuota,
   sealQuota,
@@ -150,11 +151,12 @@ const INITIAL_WEIGHT_ENTRIES: WeightEntry[] = [
 
 const getTodayKey = (): string => localDayKey(new Date());
 
-const FREE_DAILY_LOG_LIMIT = dailyLimitFromConfig(pricingConfig);
+const LIFETIME_LOG_LIMIT = lifetimeLimitFromConfig(pricingConfig);
 
 const EMPTY_MEAL_QUOTA: MealQuota = {
   day: '',
   count: 0,
+  lifetimeLogs: 0,
   lastLogTimestamp: '',
   lastLaunchPaywallDay: '',
   launchPaywallSeen: false,
@@ -740,7 +742,8 @@ export const useAppStore = create<AppState>()(
         const state = get();
         if (state.profile.is_pro_subscriber) return true;
         if (!isQuotaReady()) return false;
-        return state.getTodayScanCount() < FREE_DAILY_LOG_LIMIT;
+        const quota = resolvedMealQuota(state.mealQuota, state.profile, new Date());
+        return canUseLifetimeLog({ isPro: false, quota, limit: LIFETIME_LOG_LIMIT }).allowed;
       },
 
       consumeFreeMealLog: () => {
@@ -751,7 +754,8 @@ export const useAppStore = create<AppState>()(
         if (!isQuotaReady()) {
           return { allowed: false, reason: 'pending' as const };
         }
-        if (state.getTodayScanCount() >= FREE_DAILY_LOG_LIMIT) {
+        const quota = resolvedMealQuota(state.mealQuota, state.profile, new Date());
+        if (!canUseLifetimeLog({ isPro: false, quota, limit: LIFETIME_LOG_LIMIT }).allowed) {
           return { allowed: false, reason: 'limit' as const };
         }
         state.incrementDailyScan();

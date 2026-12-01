@@ -123,6 +123,15 @@ const reinstall = mergeDeviceAndLocal(
 );
 assert.strictEqual(reinstall.count, 1);
 assert.strictEqual(reinstall.launchPaywallSeen, true);
+assert.strictEqual(reinstall.lifetimeLogs, 0);
+const keptLifetime = mergeDeviceAndLocal(
+  savedQuota(0, { lifetimeLogs: 2 }),
+  savedQuota(0, { lifetimeLogs: 0 }),
+  { daily_scans_count: 0, last_scan_date: today },
+  now
+);
+assert.strictEqual(keptLifetime.lifetimeLogs, 2);
+assert.strictEqual(JSON.parse(serializeQuota({ count: 1 })).lifetimeLogs, 0);
 
 const localWins = mergeDeviceAndLocal(savedQuota(0), savedQuota(1), { daily_scans_count: 0, last_scan_date: today }, now);
 assert.strictEqual(localWins.count, 1);

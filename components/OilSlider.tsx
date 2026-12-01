@@ -6,24 +6,29 @@ interface OilSliderProps {
   onChangeOil: (grams: number) => void;
   isPro?: boolean;
   onPressLock?: () => void;
+  compact?: boolean;
 }
 
-export const OilSlider: React.FC<OilSliderProps> = ({ currentOilGrams, onChangeOil, isPro = true, onPressLock }) => {
+export const OilSlider: React.FC<OilSliderProps> = ({ currentOilGrams, onChangeOil, isPro = true, onPressLock, compact = false }) => {
   const options = [
-    { label: 'None (0g)', grams: 0, cals: '+0 kcal' },
-    { label: 'Light (5g)', grams: 5, cals: '+45 kcal' },
-    { label: 'Medium (10g)', grams: 10, cals: '+90 kcal' },
-    { label: 'Heavy (20g)', grams: 20, cals: '+180 kcal' },
+    { label: 'None (0g)', compactName: 'None', grams: 0, cals: '0 kcal' },
+    { label: 'Light (5g)', compactName: 'Light', grams: 5, cals: '+45 kcal' },
+    { label: 'Medium (10g)', compactName: 'Medium', grams: 10, cals: '+90 kcal' },
+    { label: 'Heavy (20g)', compactName: 'Heavy', grams: 20, cals: '+180 kcal' },
   ];
 
   return (
-    <View style={styles.container}>
-      <View style={styles.headerRow}>
+    <View style={[styles.container, compact && styles.containerCompact]}>
+      <View style={[styles.headerRow, compact && styles.headerRowCompact]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Text style={styles.title}>🫒 Cooking Oil & Sauces</Text>
+          <Text style={[styles.title, compact && styles.titleCompact]}>
+            {compact ? 'Cooking oil' : '🫒 Cooking Oil & Sauces'}
+          </Text>
           {!isPro && <Text style={styles.lockBadge}>🔒 PRO</Text>}
         </View>
-        <Text style={styles.badge}>{currentOilGrams}g oil ({currentOilGrams * 9} kcal)</Text>
+        {!compact && (
+          <Text style={styles.badge}>{currentOilGrams}g oil ({currentOilGrams * 9} kcal)</Text>
+        )}
       </View>
 
       <View style={styles.buttonRow}>
@@ -32,7 +37,7 @@ export const OilSlider: React.FC<OilSliderProps> = ({ currentOilGrams, onChangeO
           return (
             <TouchableOpacity
               key={opt.grams}
-              style={[styles.optionBtn, isSelected && styles.selectedBtn]}
+              style={[styles.optionBtn, compact && styles.optionBtnCompact, isSelected && styles.selectedBtn]}
               onPress={() => {
                 if (!isPro && onPressLock) {
                   onPressLock();
@@ -42,7 +47,12 @@ export const OilSlider: React.FC<OilSliderProps> = ({ currentOilGrams, onChangeO
               }}
               activeOpacity={0.8}
             >
-              <Text style={[styles.optionLabel, isSelected && styles.selectedLabel]}>{opt.label}</Text>
+              <Text style={[styles.optionLabel, compact && styles.optionLabelCompact, isSelected && styles.selectedLabel]}>
+                {compact ? opt.compactName : opt.label}
+              </Text>
+              {compact && (
+                <Text style={[styles.optionDetail, isSelected && styles.selectedDetail]}>{opt.cals}</Text>
+              )}
             </TouchableOpacity>
           );
         })}
@@ -59,6 +69,40 @@ const styles = StyleSheet.create({
     marginVertical: 8,
     borderWidth: 1,
     borderColor: '#E2E8F0',
+  },
+  containerCompact: {
+    backgroundColor: 'transparent',
+    borderWidth: 0,
+    borderRadius: 0,
+    padding: 0,
+    marginVertical: 6,
+  },
+  headerRowCompact: {
+    marginBottom: 4,
+  },
+  titleCompact: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#64748B',
+  },
+  optionBtnCompact: {
+    paddingVertical: 6,
+    paddingHorizontal: 2,
+    borderRadius: 8,
+  },
+  optionLabelCompact: {
+    fontSize: 11,
+    textAlign: 'center',
+  },
+  optionDetail: {
+    fontSize: 9,
+    fontWeight: '600',
+    color: '#94A3B8',
+    marginTop: 1,
+    textAlign: 'center',
+  },
+  selectedDetail: {
+    color: '#E0E7FF',
   },
   headerRow: {
     flexDirection: 'row',

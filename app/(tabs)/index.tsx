@@ -16,7 +16,7 @@ import { WeightLogModal } from '../../components/WeightLogModal';
 import { OnboardingModal } from '../../components/OnboardingModal';
 import { AnimatedHourglass } from '../../components/AnimatedHourglass';
 import { MealRecord } from '../../types/nutrition';
-import { PaywallReason, shouldShowLaunchPaywall, shouldShowPaywallAfterOnboarding } from '../../services/freeTier';
+import { PaywallReason } from '../../services/freeTier';
 import { describeDayStability } from '../../services/dayStability';
 
 export default function TodayDashboardScreen() {
@@ -28,7 +28,6 @@ export default function TodayDashboardScreen() {
   const [storageReady, setStorageReady] = useState(useAppStore.persist.hasHydrated());
   const onboardingModeRef = useRef<'intro' | 'editor'>('intro');
   const onboardingVisibleRef = useRef(false);
-  const launchPromptRef = useRef(false);
   const [showUtilities, setShowUtilities] = useState(false);
   const [expandedMealId, setExpandedMealId] = useState<string | null>(null);
   const [detailMeal, setDetailMeal] = useState<MealRecord | null>(null);
@@ -118,7 +117,6 @@ export default function TodayDashboardScreen() {
     return targetDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
   };
 
-  const launchPaywallSeen = useAppStore((state) => state.mealQuota?.launchPaywallSeen === true);
   onboardingVisibleRef.current = onboardingModalVisible;
 
   const openPaywall = (reason: PaywallReason) => {
@@ -142,40 +140,6 @@ export default function TodayDashboardScreen() {
     }, 400);
     return () => clearTimeout(timer);
   }, [storageReady, profile.has_completed_onboarding, profile.onboarding_skipped]);
-
-  useEffect(() => {
-    if (!storageReady) return;
-    const onboardingPending = !profile.has_completed_onboarding && !profile.onboarding_skipped;
-    const shouldShow = shouldShowLaunchPaywall({
-      isPro: profile.is_pro_subscriber,
-      onboardingPending,
-      onboardingVisible: onboardingModalVisible,
-      alreadySeen: launchPaywallSeen,
-    });
-    if (!shouldShow || launchPromptRef.current) return;
-    const timer = setTimeout(() => {
-      const latest = useAppStore.getState();
-      const stillShow = shouldShowLaunchPaywall({
-        isPro: latest.profile.is_pro_subscriber,
-        onboardingPending: !latest.profile.has_completed_onboarding && !latest.profile.onboarding_skipped,
-        onboardingVisible: onboardingVisibleRef.current,
-        alreadySeen: latest.mealQuota?.launchPaywallSeen === true,
-      });
-      if (!stillShow || launchPromptRef.current) return;
-      launchPromptRef.current = true;
-      latest.markLaunchPaywallShown();
-      setPaywallReason('launch');
-      setPaywallVisible(true);
-    }, 500);
-    return () => clearTimeout(timer);
-  }, [
-    storageReady,
-    profile.has_completed_onboarding,
-    profile.onboarding_skipped,
-    profile.is_pro_subscriber,
-    onboardingModalVisible,
-    launchPaywallSeen,
-  ]);
 
   const formatRoadmapDate = (dateStr?: string) => {
     if (!dateStr) return '';
@@ -631,7 +595,7 @@ export default function TodayDashboardScreen() {
                 if (!useAppStore.getState().isQuotaReady()) return;
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 if (!useAppStore.getState().canLogAnotherMeal()) {
-                  openPaywall('second_meal');
+                  openPaywall('free_logs_used');
                   return;
                 }
                 setQuickAddVisible(true);
@@ -882,7 +846,7 @@ export default function TodayDashboardScreen() {
         onClose={() => setQuickAddVisible(false)}
         onRequirePaywall={() => {
           setQuickAddVisible(false);
-          setTimeout(() => openPaywall('second_meal'), 350);
+          setTimeout(() => openPaywall('free_logs_used'), 350);
         }}
       />
 
@@ -898,20 +862,9 @@ export default function TodayDashboardScreen() {
       {/* 30-Second First-Launch Onboarding Modal (Option A) */}
       <OnboardingModal
         visible={onboardingModalVisible}
-        onClose={(completed?: boolean, isFirstTime?: boolean) => {
+        showFreeLogNotice={onboardingModeRef.current === 'intro'}
+        onClose={() => {
           setOnboardingModalVisible(false);
-          const currentProfile = useAppStore.getState().profile;
-          const showTrial = shouldShowPaywallAfterOnboarding({
-            isPro: currentProfile.is_pro_subscriber,
-            mode: onboardingModeRef.current,
-            completed,
-            isFirstTime,
-          });
-          if (showTrial) {
-            launchPromptRef.current = true;
-            useAppStore.getState().markLaunchPaywallShown();
-            setTimeout(() => openPaywall('launch'), 400);
-          }
         }}
       />
     </ScrollView>

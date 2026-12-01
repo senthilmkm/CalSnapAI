@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -29,16 +29,18 @@ import { useAppStore } from '../services/storage';
 
 interface OnboardingModalProps {
   visible: boolean;
+  showFreeLogNotice?: boolean;
   onClose: (completed?: boolean, isFirstTime?: boolean) => void;
 }
 
-export function OnboardingModal({ visible, onClose }: OnboardingModalProps) {
+export function OnboardingModal({ visible, showFreeLogNotice = false, onClose }: OnboardingModalProps) {
   const completeOnboarding = useAppStore((state) => state.completeOnboarding);
   const skipOnboarding = useAppStore((state) => state.skipOnboarding);
   const goals = useAppStore((state) => state.goals);
   const profile = useAppStore((state) => state.profile);
 
-  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  const pendingFinish = useRef<'complete' | 'skip'>('complete');
 
   // Step 1: Body & Goal
   const [sex, setSex] = useState<'Male' | 'Female'>('Male');
@@ -252,28 +254,50 @@ export function OnboardingModal({ visible, onClose }: OnboardingModalProps) {
     setStep(3);
   };
 
+  const finishOnboarding = (completed: boolean) => {
+    if (completed) {
+      completeOnboarding({
+        current_weight_kg: roadmap.currentKg,
+        target_weight_lbs: Math.round(roadmap.targetLbs * 10) / 10,
+        weight_goal: weightGoal,
+        cultural_preset: culturalPreset,
+        weight_unit: weightUnit,
+        daily_calories: roadmap.targetCalories,
+        daily_protein_g: roadmap.proteinG,
+        daily_carbs_g: roadmap.carbsG,
+        daily_fat_g: roadmap.fatG,
+        target_date: roadmap.projectedDateStr,
+      });
+      onClose(true, !profile.has_completed_onboarding);
+      return;
+    }
+    skipOnboarding();
+    onClose(false, false);
+  };
+
   const handleComplete = () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    const isFirstTime = !profile.has_completed_onboarding;
-    completeOnboarding({
-      current_weight_kg: roadmap.currentKg,
-      target_weight_lbs: Math.round(roadmap.targetLbs * 10) / 10,
-      weight_goal: weightGoal,
-      cultural_preset: culturalPreset,
-      weight_unit: weightUnit,
-      daily_calories: roadmap.targetCalories,
-      daily_protein_g: roadmap.proteinG,
-      daily_carbs_g: roadmap.carbsG,
-      daily_fat_g: roadmap.fatG,
-      target_date: roadmap.projectedDateStr,
-    });
-    onClose(true, isFirstTime);
+    if (showFreeLogNotice) {
+      pendingFinish.current = 'complete';
+      setStep(4);
+      return;
+    }
+    finishOnboarding(true);
   };
 
   const handleSkip = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    skipOnboarding();
-    onClose(false, false);
+    if (showFreeLogNotice) {
+      pendingFinish.current = 'skip';
+      setStep(4);
+      return;
+    }
+    finishOnboarding(false);
+  };
+
+  const handleStartJourney = () => {
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    finishOnboarding(pendingFinish.current === 'complete');
   };
 
   const formatDisplayDate = (isoStr?: string) => {
@@ -284,14 +308,14 @@ export function OnboardingModal({ visible, onClose }: OnboardingModalProps) {
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent={false} onRequestClose={handleSkip}>
+    <Modal visible={visible} animationType="slide" transparent={false} onRequestClose={step === 4 ? () => {} : handleSkip}>
       <KeyboardAvoidingView
         style={styles.modalContainer}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         {/* Top Navigation Bar */}
         <View style={styles.topBar}>
-          {step > 1 ? (
+          {step > 1 && step < 4 ? (
             <TouchableOpacity
               onPress={() => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -313,7 +337,7 @@ export function OnboardingModal({ visible, onClose }: OnboardingModalProps) {
             <View style={[styles.dot, step >= 3 && styles.dotActive]} />
           </View>
 
-          {step < 3 ? (
+          {step < 3 && step < 4 ? (
             <TouchableOpacity onPress={handleSkip} style={styles.skipBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
               <Text style={styles.skipBtnText}>Skip</Text>
             </TouchableOpacity>
@@ -654,7 +678,24 @@ export function OnboardingModal({ visible, onClose }: OnboardingModalProps) {
               </View>
 
               <TouchableOpacity style={styles.launchBtn} onPress={handleComplete} activeOpacity={0.85}>
-                <Text style={styles.launchBtnText}>Start My Journey 🚀</Text>
+                <Text style={styles.launchBtnText}>{showFreeLogNotice ? 'See My Free Logs' : 'Start My Journey'}</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
+          {step === 4 && (
+            <View>
+              <View style={styles.headerBlock}>
+                <View style={[styles.iconCircle, { backgroundColor: '#EEF2FF' }]}>
+                  <Sparkles size={26} color="#4F46E5" />
+                </View>
+                <Text style={styles.stepTitle}>2 free food logs, total.</Text>
+                <Text style={styles.stepSubtitle}>
+                  Not 2 per day. A photo, a barcode, a quick add, or a staple each uses one of those 2. Log number 3 starts a 7-day free trial. You pay nothing today.
+                </Text>
+              </View>
+              <TouchableOpacity style={styles.launchBtn} onPress={handleStartJourney} activeOpacity={0.85}>
+                <Text style={styles.launchBtnText}>Start My Journey</Text>
               </TouchableOpacity>
             </View>
           )}

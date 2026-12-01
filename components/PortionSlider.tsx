@@ -7,6 +7,7 @@ interface PortionSliderProps {
   isPro?: boolean;
   onPressLock?: () => void;
   mode?: 'plate' | 'servings';
+  compact?: boolean;
 }
 
 export const PortionSlider: React.FC<PortionSliderProps> = ({
@@ -15,6 +16,7 @@ export const PortionSlider: React.FC<PortionSliderProps> = ({
   isPro = true,
   onPressLock,
   mode = 'plate',
+  compact = false,
 }) => {
   const isServingsMode = mode === 'servings';
 
@@ -71,29 +73,33 @@ export const PortionSlider: React.FC<PortionSliderProps> = ({
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, compact && styles.containerCompact]}>
       {/* Header Row */}
-      <View style={styles.headerRow}>
+      <View style={[styles.headerRow, compact && styles.headerRowCompact]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Text style={styles.title}>
-            {isServingsMode ? '📦 Servings / Quantity' : '🍽️ Portion Scale'}
+          <Text style={[styles.title, compact && styles.titleCompact]}>
+            {compact
+              ? (isServingsMode ? 'Servings' : 'Portion')
+              : (isServingsMode ? '📦 Servings / Quantity' : '🍽️ Portion Scale')}
           </Text>
           {!isPro && <Text style={styles.lockBadge}>🔒 PRO</Text>}
         </View>
 
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          {multiplier !== 1.0 && (
-            <TouchableOpacity
-              onPress={() => onChangeMultiplier(1.0)}
-              style={styles.resetBtn}
-              activeOpacity={0.7}
-              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-            >
-              <Text style={styles.resetBtnText}>↩ Reset</Text>
-            </TouchableOpacity>
-          )}
-          <Text style={styles.badge}>{getMultiplierLabel(multiplier)}</Text>
-        </View>
+        {!compact && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            {multiplier !== 1.0 && (
+              <TouchableOpacity
+                onPress={() => onChangeMultiplier(1.0)}
+                style={styles.resetBtn}
+                activeOpacity={0.7}
+                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+              >
+                <Text style={styles.resetBtnText}>↩ Reset</Text>
+              </TouchableOpacity>
+            )}
+            <Text style={styles.badge}>{getMultiplierLabel(multiplier)}</Text>
+          </View>
+        )}
       </View>
 
       {/* Button Row */}
@@ -103,7 +109,7 @@ export const PortionSlider: React.FC<PortionSliderProps> = ({
           return (
             <TouchableOpacity
               key={p.val}
-              style={[styles.optionBtn, isSelected && styles.selectedBtn]}
+              style={[styles.optionBtn, compact && styles.optionBtnCompact, isSelected && styles.selectedBtn]}
               onPress={() => {
                 if (!isPro && onPressLock) {
                   onPressLock();
@@ -114,22 +120,23 @@ export const PortionSlider: React.FC<PortionSliderProps> = ({
               activeOpacity={0.8}
             >
               <Text
-                style={[styles.optionLabel, isSelected && styles.selectedLabel]}
-                numberOfLines={1}
+                style={[styles.optionLabel, compact && styles.optionLabelCompact, isSelected && styles.selectedLabel]}
+                numberOfLines={compact ? 2 : 1}
                 adjustsFontSizeToFit
               >
                 {p.label}
               </Text>
-              <Text style={[styles.optionSub, isSelected && styles.selectedSub]}>
-                {p.sub}
-              </Text>
+              {!compact && (
+                <Text style={[styles.optionSub, isSelected && styles.selectedSub]}>
+                  {p.sub}
+                </Text>
+              )}
             </TouchableOpacity>
           );
         })}
       </View>
 
-      {/* Live Reassuring Helper Subtext */}
-      <Text style={styles.helperText}>{getHelperText(multiplier)}</Text>
+      {!compact && <Text style={styles.helperText}>{getHelperText(multiplier)}</Text>}
     </View>
   );
 };
@@ -142,6 +149,30 @@ const styles = StyleSheet.create({
     marginVertical: 8,
     borderWidth: 1,
     borderColor: '#E2E8F0',
+  },
+  containerCompact: {
+    backgroundColor: 'transparent',
+    borderWidth: 0,
+    borderRadius: 0,
+    padding: 0,
+    marginVertical: 6,
+  },
+  headerRowCompact: {
+    marginBottom: 4,
+  },
+  titleCompact: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#64748B',
+  },
+  optionBtnCompact: {
+    paddingVertical: 7,
+    borderRadius: 8,
+    minHeight: 36,
+  },
+  optionLabelCompact: {
+    fontSize: 10,
+    lineHeight: 12,
   },
   headerRow: {
     flexDirection: 'row',

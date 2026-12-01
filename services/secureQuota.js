@@ -57,6 +57,7 @@ function serializeQuota(quota) {
   return JSON.stringify({
     day: q.day,
     count: q.count,
+    lifetimeLogs: q.lifetimeLogs,
     lastLogTimestamp: q.lastLogTimestamp,
     lastLaunchPaywallDay: q.lastLaunchPaywallDay,
     launchPaywallSeen: q.launchPaywallSeen === true,

@@ -24,6 +24,7 @@ import * as Haptics from 'expo-haptics';
 import { useAppStore } from '../../services/storage';
 import { analyzeMealImage, parseNaturalLanguageMeal } from '../../services/api';
 import { pillForOil, totalsWithOil } from '../../services/oilMath';
+import { formatMacroGrams, showPhotoMacroBar, showSnapCaptureChrome } from '../../services/snapResult';
 import { OilSlider } from '../../components/OilSlider';
 import { PortionSlider } from '../../components/PortionSlider';
 import { PaywallModal } from '../../components/PaywallModal';
@@ -32,7 +33,7 @@ import { AIDataConsentModal } from '../../components/AIDataConsentModal';
 import { sendInstantAsyncMealNotification } from '../../services/notifications';
 import pricingConfig from '../../config/pricing.json';
 
-const FREE_DAILY_SNAP_LIMIT = pricingConfig.free_tier?.daily_snap_limit ?? 1;
+const LIFETIME_LOG_LIMIT = pricingConfig.free_tier?.lifetime_log_limit ?? 2;
 
 export default function SnapScreen() {
   const router = useRouter();
@@ -44,7 +45,7 @@ export default function SnapScreen() {
   const [customNoteDraft, setCustomNoteDraft] = useState('');
   const [currentMealId, setCurrentMealId] = useState<string | null>(null);
   const [paywallVisible, setPaywallVisible] = useState(false);
-  const [paywallReason, setPaywallReason] = useState<'second_meal' | 'feature' | 'upgrade'>('second_meal');
+  const [paywallReason, setPaywallReason] = useState<'second_meal' | 'feature' | 'upgrade' | 'free_logs_used'>('second_meal');
   const [barcodeModalVisible, setBarcodeModalVisible] = useState(false);
   const [aiConsentModalVisible, setAiConsentModalVisible] = useState(false);
   const [pendingAIAction, setPendingAIAction] = useState<'camera' | 'gallery' | null>(null);
@@ -128,15 +129,17 @@ export default function SnapScreen() {
   const goals = useAppStore((state) => state.goals);
   const addMeal = useAppStore((state) => state.addMeal);
   const updateMealSliders = useAppStore((state) => state.updateMealSliders);
-  const getTodayScanCount = useAppStore((state) => state.getTodayScanCount);
   const meals = useAppStore((state) => state.meals);
 
   const activeMeal = meals.find((m) => m.id === currentMealId);
+  const hasSavedMeal = Boolean(activeMeal);
+  const captureChromeVisible = showSnapCaptureChrome(hasSavedMeal);
+  const photoMacrosVisible = showPhotoMacroBar(hasSavedMeal, Boolean(selectedImage), analyzing);
   const oilPill = pillForOil(activeMeal?.estimated_oil_g);
   const isBarcodeMeal = !!activeMeal && (activeMeal.source === 'barcode' || (!activeMeal.source && (activeMeal.ai_tip?.includes('OpenFoodFacts') || activeMeal.ai_tip?.includes('Smart Fallback'))));
-  const todaySnapsCount = getTodayScanCount();
+  const lifetimeLogs = useAppStore((state) => state.mealQuota?.lifetimeLogs ?? 0);
   const isFreeTier = !profile.is_pro_subscriber;
-  const snapsRemaining = Math.max(0, FREE_DAILY_SNAP_LIMIT - todaySnapsCount);
+  const snapsRemaining = Math.max(0, LIFETIME_LOG_LIMIT - lifetimeLogs);
 
   const resetSnapView = useCallback((animated = true) => {
     setSelectedImage(null);
@@ -159,7 +162,7 @@ export default function SnapScreen() {
     if (!useAppStore.getState().isQuotaReady()) return false;
     if (!useAppStore.getState().canLogAnotherMeal()) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-      setPaywallReason('second_meal');
+      setPaywallReason('free_logs_used');
       setPaywallVisible(true);
       return false;
     }
@@ -339,7 +342,7 @@ export default function SnapScreen() {
       if (!gate.allowed) {
         if (gate.reason === 'pending') return;
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-        setPaywallReason('second_meal');
+        setPaywallReason('free_logs_used');
         setPaywallVisible(true);
         return;
       }
@@ -369,7 +372,7 @@ export default function SnapScreen() {
     } catch (err: any) {
       if (err?.message === 'QUOTA_EXCEEDED') {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-        setPaywallReason('second_meal');
+        setPaywallReason(useAppStore.getState().canLogAnotherMeal() ? 'second_meal' : 'free_logs_used');
         setPaywallVisible(true);
         return;
       }
@@ -467,9 +470,11 @@ export default function SnapScreen() {
           <Sparkles size={14} color={isFreeTier ? (snapsRemaining > 0 ? '#10B981' : '#EF4444') : '#10B981'} />
           <Text style={[styles.quotaText, { color: isFreeTier ? (snapsRemaining > 0 ? '#065F46' : '#DC2626') : '#065F46' }]}>
             {isFreeTier
-              ? snapsRemaining > 0
-                ? pricingConfig.free_tier?.badge_text_available || '1 Free Snap Left'
-                : pricingConfig.free_tier?.badge_text_used || '0 Free Snaps Left'
+              ? snapsRemaining > 1
+                ? pricingConfig.free_tier?.badge_text_available || '2 free logs left'
+                : snapsRemaining === 1
+                ? pricingConfig.free_tier?.badge_text_one || '1 free log left'
+                : pricingConfig.free_tier?.badge_text_used || 'Free logs used'
               : pricingConfig.pro_tier?.badge_text || 'PRO UNLIMITED'}
           </Text>
         </TouchableOpacity>
@@ -477,7 +482,7 @@ export default function SnapScreen() {
 
       {/* Free Tier Gate Warning Banner */}
       {isFreeTier && snapsRemaining === 0 && (
-        <TouchableOpacity style={styles.gateBanner} onPress={() => { setPaywallReason('second_meal'); setPaywallVisible(true); }} activeOpacity={0.9}>
+        <TouchableOpacity style={styles.gateBanner} onPress={() => { setPaywallReason('free_logs_used'); setPaywallVisible(true); }} activeOpacity={0.9}>
           <AlertCircle size={18} color="#EF4444" />
           <Text style={styles.gateBannerText}>
             {pricingConfig.free_tier?.banner_text || '🔒 Daily 1 Free AI Scan used. Tap to upgrade to Pro Unlimited!'}
@@ -486,7 +491,7 @@ export default function SnapScreen() {
       )}
 
       {/* Crystal Clear Guided Step Indicator */}
-      <View style={styles.stepGuideBar}>
+      {captureChromeVisible && <View style={styles.stepGuideBar}>
         <View style={styles.stepItem}>
           <View style={styles.stepCircle}><Text style={styles.stepNum}>1</Text></View>
           <Text style={styles.stepLabel}>Snap Food Photo</Text>
@@ -496,11 +501,13 @@ export default function SnapScreen() {
           <View style={[styles.stepCircle, styles.stepCircleOptional]}><Text style={styles.stepNumOptional}>2</Text></View>
           <Text style={styles.stepLabel}>Add Note / Sliders</Text>
         </View>
-      </View>
+      </View>}
 
       <ScrollView ref={scrollRef} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Main Camera Viewfinder Target Box */}
-        <TouchableOpacity style={styles.cameraBox} onPress={handleCameraSnap} activeOpacity={0.9}>
+        <View style={styles.photoFrame}>
+        <View style={styles.cameraBox}>
+          <TouchableOpacity style={styles.cameraPress} onPress={handleCameraSnap} activeOpacity={0.9} disabled={analyzing}>
           {selectedImage ? (
             <Image source={{ uri: selectedImage }} style={styles.previewImage} />
           ) : (
@@ -520,6 +527,7 @@ export default function SnapScreen() {
               </View>
             </View>
           )}
+          </TouchableOpacity>
 
           {analyzing && (
             <View style={styles.analyzingOverlay}>
@@ -570,10 +578,33 @@ export default function SnapScreen() {
               </View>
             </View>
           )}
-        </TouchableOpacity>
+        </View>
+          {photoMacrosVisible && activeMeal && (
+            <View style={styles.macroBar}>
+              <View>
+                <Text style={styles.macroKcal}>{activeMeal.total_calories}</Text>
+                <Text style={styles.macroKcalUnit}>kcal</Text>
+              </View>
+              <View style={styles.macroRow}>
+                <View style={styles.macroItem}>
+                  <Text style={styles.macroValue}>{formatMacroGrams(activeMeal.total_protein_g)}</Text>
+                  <Text style={styles.macroLabel}>Protein</Text>
+                </View>
+                <View style={styles.macroItem}>
+                  <Text style={styles.macroValue}>{formatMacroGrams(activeMeal.total_carbs_g)}</Text>
+                  <Text style={styles.macroLabel}>Carbs</Text>
+                </View>
+                <View style={styles.macroItem}>
+                  <Text style={styles.macroValue}>{formatMacroGrams(activeMeal.total_fat_g)}</Text>
+                  <Text style={styles.macroLabel}>Fat</Text>
+                </View>
+              </View>
+            </View>
+          )}
+        </View>
 
         {/* Voice / Text Note Bar */}
-        <TouchableOpacity
+        {captureChromeVisible && <TouchableOpacity
           style={[styles.voiceBar, recordingVoice && styles.voiceBarActive, !!voiceNote && styles.voiceBarFilled]}
           onPress={handleToggleVoice}
           activeOpacity={0.85}
@@ -587,10 +618,10 @@ export default function SnapScreen() {
               : '🎙️ Add Voice/Text Note (Before or after photo)'}
           </Text>
           {!!voiceNote && <XCircle size={18} color="#047857" />}
-        </TouchableOpacity>
+        </TouchableOpacity>}
 
         {/* Action Controls Row */}
-        <View style={styles.actionRow}>
+        {captureChromeVisible && <View style={styles.actionRow}>
           <TouchableOpacity style={styles.galleryBtn} onPress={handlePickImage} activeOpacity={0.85}>
             <ImageIcon size={18} color="#475569" />
             <Text style={styles.controlBtnLabel}>Photo Library</Text>
@@ -602,7 +633,7 @@ export default function SnapScreen() {
               if (!useAppStore.getState().isQuotaReady()) return;
               if (!useAppStore.getState().canLogAnotherMeal()) {
                 Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-                setPaywallReason('second_meal');
+                setPaywallReason('free_logs_used');
                 setPaywallVisible(true);
                 return;
               }
@@ -620,7 +651,7 @@ export default function SnapScreen() {
               <Text style={styles.proBtnLabel}>Pro</Text>
             </TouchableOpacity>
           )}
-        </View>
+        </View>}
 
         {/* Live Interactive Results Container */}
         {activeMeal && (
@@ -645,60 +676,91 @@ export default function SnapScreen() {
                 <Text style={styles.dishTitle} numberOfLines={2} ellipsizeMode="tail">
                   {activeMeal.dish_name}
                 </Text>
+                {!!voiceNote && !recordingVoice && (
+                  <Text style={styles.attachedNote} numberOfLines={2}>
+                    Note: {voiceNote}
+                  </Text>
+                )}
               </View>
-              <View style={styles.dishCalsBadge}>
-                <Text style={styles.dishCalsText}>{activeMeal.total_calories}</Text>
-                <Text style={styles.dishCalsUnit}>kcal</Text>
-              </View>
+              <TouchableOpacity
+                style={[styles.addNoteBtn, !!voiceNote && styles.addNoteBtnFilled]}
+                onPress={handleToggleVoice}
+                activeOpacity={0.85}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                accessibilityLabel={voiceNote ? 'Clear note' : 'Add note'}
+              >
+                {recordingVoice ? (
+                  <Mic size={14} color="#EF4444" />
+                ) : voiceNote ? (
+                  <XCircle size={14} color="#047857" />
+                ) : (
+                  <Mic size={14} color="#4338CA" />
+                )}
+                <Text style={[styles.addNoteBtnText, !!voiceNote && styles.addNoteBtnTextFilled]}>
+                  {recordingVoice ? 'Recording' : voiceNote ? 'Clear note' : 'Add note'}
+                </Text>
+              </TouchableOpacity>
             </View>
+            {!photoMacrosVisible && (
+              <View style={styles.savedNumbersRow}>
+                <View style={styles.dishCalsBadge}>
+                  <Text style={styles.dishCalsText}>{activeMeal.total_calories}</Text>
+                  <Text style={styles.dishCalsUnit}>kcal</Text>
+                </View>
+                <Text style={styles.savedMacroText}>{formatMacroGrams(activeMeal.total_protein_g)} protein</Text>
+                <Text style={styles.savedMacroText}>{formatMacroGrams(activeMeal.total_carbs_g)} carbs</Text>
+                <Text style={styles.savedMacroText}>{formatMacroGrams(activeMeal.total_fat_g)} fat</Text>
+              </View>
+            )}
 
             {/* Quick Cooking Style Adjuster (Only for AI Camera Plate Scans) */}
             {!isBarcodeMeal && (
-              <View style={[styles.cookingStyleRow, { marginTop: 10, marginBottom: 8 }]}>
-                <TouchableOpacity
-                  style={[styles.stylePill, oilPill === 'raw' && styles.stylePillActiveRaw]}
-                  onPress={() => {
-                    setCookingStyle('raw');
-                    updateMealSliders(activeMeal.id, activeMeal.portion_multiplier, 0);
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  }}
-                  activeOpacity={0.85}
-                >
-                  <Text style={[styles.stylePillText, oilPill === 'raw' && styles.stylePillTextActive]}>
-                    🥗 Raw / Fresh (0g)
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.stylePill, oilPill === 'light' && styles.stylePillActiveLight]}
-                  onPress={() => {
-                    setCookingStyle('light');
-                    updateMealSliders(activeMeal.id, activeMeal.portion_multiplier, 5);
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  }}
-                  activeOpacity={0.85}
-                >
-                  <Text style={[styles.stylePillText, oilPill === 'light' && styles.stylePillTextActive]}>
-                    🍳 Light Cooked (+5g)
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.stylePill, oilPill === 'heavy' && styles.stylePillActiveHeavy]}
-                  onPress={() => {
-                    setCookingStyle('heavy');
-                    updateMealSliders(activeMeal.id, activeMeal.portion_multiplier, 15);
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  }}
-                  activeOpacity={0.85}
-                >
-                  <Text style={[styles.stylePillText, oilPill === 'heavy' && styles.stylePillTextActive]}>
-                    🧈 Homestyle (+15g)
-                  </Text>
-                </TouchableOpacity>
+              <View style={styles.cookingBlock}>
+                <Text style={styles.chipSectionLabel}>How it was cooked</Text>
+                <View style={styles.cookingStyleRow}>
+                  <TouchableOpacity
+                    style={[styles.stylePill, oilPill === 'raw' && styles.stylePillOn]}
+                    onPress={() => {
+                      setCookingStyle('raw');
+                      updateMealSliders(activeMeal.id, activeMeal.portion_multiplier, 0);
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    }}
+                    activeOpacity={0.85}
+                  >
+                    <Text style={[styles.stylePillText, oilPill === 'raw' && styles.stylePillTextOn]}>Raw / Fresh</Text>
+                    <Text style={[styles.stylePillSub, oilPill === 'raw' && styles.stylePillTextOn]}>0g</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.stylePill, oilPill === 'light' && styles.stylePillOn]}
+                    onPress={() => {
+                      setCookingStyle('light');
+                      updateMealSliders(activeMeal.id, activeMeal.portion_multiplier, 5);
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    }}
+                    activeOpacity={0.85}
+                  >
+                    <Text style={[styles.stylePillText, oilPill === 'light' && styles.stylePillTextOn]}>Light Cooked</Text>
+                    <Text style={[styles.stylePillSub, oilPill === 'light' && styles.stylePillTextOn]}>+5g</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.stylePill, oilPill === 'heavy' && styles.stylePillOn]}
+                    onPress={() => {
+                      setCookingStyle('heavy');
+                      updateMealSliders(activeMeal.id, activeMeal.portion_multiplier, 15);
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    }}
+                    activeOpacity={0.85}
+                  >
+                    <Text style={[styles.stylePillText, oilPill === 'heavy' && styles.stylePillTextOn]}>Homestyle</Text>
+                    <Text style={[styles.stylePillSub, oilPill === 'heavy' && styles.stylePillTextOn]}>+15g</Text>
+                  </TouchableOpacity>
+                </View>
               </View>
             )}
 
             {/* Interactive Portion / Servings Slider */}
             <PortionSlider
+              compact
               multiplier={activeMeal.portion_multiplier}
               mode={isBarcodeMeal ? 'servings' : 'plate'}
               isPro={profile.is_pro_subscriber}
@@ -709,6 +771,7 @@ export default function SnapScreen() {
             {/* Oil Slider (Only for AI Camera Plate Scans) */}
             {!isBarcodeMeal && (
               <OilSlider
+                compact
                 currentOilGrams={activeMeal.estimated_oil_g}
                 isPro={profile.is_pro_subscriber}
                 onPressLock={() => { setPaywallReason('feature'); setPaywallVisible(true); }}
@@ -933,17 +996,59 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingBottom: 100,
   },
-  cameraBox: {
+  photoFrame: {
     width: '100%',
-    height: 260,
     borderRadius: 24,
-    backgroundColor: '#0F172A',
     overflow: 'hidden',
-    justifyContent: 'center',
-    alignItems: 'center',
     marginBottom: 14,
     borderWidth: 1,
     borderColor: '#334155',
+    backgroundColor: '#0F172A',
+  },
+  cameraBox: {
+    width: '100%',
+    height: 260,
+    backgroundColor: '#0F172A',
+  },
+  cameraPress: {
+    width: '100%',
+    height: '100%',
+  },
+  macroBar: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    backgroundColor: '#0F172A',
+  },
+  macroKcal: {
+    color: '#FFFFFF',
+    fontSize: 22,
+    fontWeight: '800',
+    lineHeight: 24,
+  },
+  macroKcalUnit: {
+    color: '#E2E8F0',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  macroRow: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  macroItem: {
+    alignItems: 'flex-end',
+  },
+  macroValue: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  macroLabel: {
+    color: '#E2E8F0',
+    fontSize: 10,
+    fontWeight: '600',
   },
   previewImage: {
     width: '100%',
@@ -1178,42 +1283,90 @@ const styles = StyleSheet.create({
     color: '#047857',
     fontWeight: '700',
   },
+  cookingBlock: {
+    marginTop: 2,
+  },
+  chipSectionLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#64748B',
+    marginBottom: 4,
+  },
   cookingStyleRow: {
     flexDirection: 'row',
-    gap: 6,
-    marginBottom: 12,
+    gap: 4,
   },
   stylePill: {
     flex: 1,
-    backgroundColor: '#F1F5F9',
-    paddingVertical: 8,
-    paddingHorizontal: 4,
-    borderRadius: 10,
+    backgroundColor: '#FFFFFF',
+    paddingVertical: 6,
+    paddingHorizontal: 2,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
     borderColor: '#E2E8F0',
+    minHeight: 36,
   },
-  stylePillActiveRaw: {
-    backgroundColor: '#DCFCE7',
-    borderColor: '#86EFAC',
+  stylePillOn: {
+    backgroundColor: '#4F46E5',
+    borderColor: '#4F46E5',
   },
-  stylePillActiveLight: {
-    backgroundColor: '#FEF3C7',
-    borderColor: '#FDE68A',
-  },
-  stylePillActiveHeavy: {
-    backgroundColor: '#FFEDD5',
-    borderColor: '#FDBA74',
+  stylePillSub: {
+    fontSize: 9,
+    fontWeight: '700',
+    color: '#94A3B8',
+    marginTop: 1,
   },
   stylePillText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#64748B',
+    color: '#334155',
+    textAlign: 'center',
   },
-  stylePillTextActive: {
-    color: '#0F172A',
-    fontWeight: '800',
+  stylePillTextOn: {
+    color: '#FFFFFF',
+  },
+  addNoteBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderWidth: 1,
+    borderColor: '#C7D2FE',
+    backgroundColor: '#EEF2FF',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  addNoteBtnFilled: {
+    backgroundColor: '#ECFDF5',
+    borderColor: '#A7F3D0',
+  },
+  addNoteBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#4338CA',
+  },
+  addNoteBtnTextFilled: {
+    color: '#047857',
+  },
+  attachedNote: {
+    marginTop: 4,
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#047857',
+  },
+  savedNumbersRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 8,
+  },
+  savedMacroText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#334155',
   },
   actionRow: {
     flexDirection: 'row',

@@ -662,8 +662,8 @@ export default function SettingsScreen() {
       {/* App Version & Build Footer */}
       <View style={styles.footerContainer}>
         <Text style={styles.footerAppText}>
-          CalSnap AI v{Constants.expoConfig?.version || Constants.nativeAppVersion || '1.1.0'}
-          {(Constants.expoConfig?.ios?.buildNumber || Constants.nativeBuildVersion) ? ` (Build #${Constants.expoConfig?.ios?.buildNumber || Constants.nativeBuildVersion})` : ''}
+          CalSnap AI v{Constants.nativeAppVersion || Constants.expoConfig?.version || '1.2.0'}
+          {(Constants.nativeBuildVersion || Constants.expoConfig?.ios?.buildNumber) ? ` (Build #${Constants.nativeBuildVersion || Constants.expoConfig?.ios?.buildNumber})` : ''}
         </Text>
       </View>
 
