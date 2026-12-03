@@ -32,7 +32,7 @@ export function StaplesBar({ selectedDateStr }: StaplesBarProps) {
 
   const [modalVisible, setModalVisible] = useState(false);
   const [paywallVisible, setPaywallVisible] = useState(false);
-  const [paywallReason, setPaywallReason] = useState<'second_meal' | 'upgrade' | 'free_logs_used'>('free_logs_used');
+  const [paywallReason, setPaywallReason] = useState<'second_meal' | 'upgrade' | 'trial_required'>('trial_required');
   const stapleTapLock = useRef(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [recentLoggedMealId, setRecentLoggedMealId] = useState<string | null>(null);
@@ -53,7 +53,7 @@ export function StaplesBar({ selectedDateStr }: StaplesBarProps) {
     if (!gate.allowed) {
       if (gate.reason === 'pending') return;
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-      setPaywallReason('free_logs_used');
+      setPaywallReason('trial_required');
       setPaywallVisible(true);
       return;
     }

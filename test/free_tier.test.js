@@ -11,6 +11,7 @@ const {
   applyIncrement,
   dailyLimitFromConfig,
   canConsume,
+  foodLogAccess,
   canUseLifetimeLog,
   lifetimeLimitFromConfig,
   shouldShowLaunchPaywall,
@@ -162,7 +163,8 @@ assert.strictEqual(withLaunchPrompt(first, today).count, 1);
 // paywall copy, including the fallback text used before a trial starts
 const launchCopy = paywallCopy('launch', pricing);
 assert.strictEqual(launchCopy.defaultPlan, 'annual');
-assert.ok(launchCopy.detail.includes('2 free food logs'));
+assert.ok(launchCopy.detail.includes('7-day free trial'));
+assert.ok(launchCopy.detail.includes('$29.99/year'));
 assert.ok(launchCopy.detail.includes('7-day'));
 assert.strictEqual(launchCopy.headline, pricing.free_tier.launch_headline);
 const secondCopy = paywallCopy('second_meal', pricing);
@@ -182,11 +184,11 @@ assert.ok(monthlyOnly.subheadline.includes('calorie banking'));
 
 // plan labels
 assert.strictEqual(getActivePlanLabel(null, pricing), pricing.free_tier.label);
-assert.strictEqual(getActivePlanLabel({ is_pro_subscriber: false }, null), 'Free Tier (2 food logs total)');
+assert.strictEqual(getActivePlanLabel({ is_pro_subscriber: false }, null), 'Free — trial needed to log food');
 assert.ok(getActivePlanLabel({ is_pro_subscriber: true, subscription_tier: 'annual' }, pricing).includes(pricing.annual.display_price));
 assert.ok(getActivePlanLabel({ is_pro_subscriber: true, subscription_tier: 'monthly' }, pricing).includes(pricing.monthly.display_price));
 assert.strictEqual(getActivePlanLabel({ is_pro_subscriber: true }, pricing), '🎉 Active Plan: CalSnap AI Pro (Unlimited AI Scans)');
-assert.ok(getActivePlanLabel({ is_pro_subscriber: true, subscription_tier: 'annual' }, null).includes('$49.99'));
+assert.ok(getActivePlanLabel({ is_pro_subscriber: true, subscription_tier: 'annual' }, null).includes('$29.99'));
 assert.ok(getActivePlanLabel({ is_pro_subscriber: true, subscription_tier: 'monthly' }, {}).includes('$9.99'));
 
 assert.strictEqual(lifetimeLimitFromConfig(pricing), 2);
@@ -217,10 +219,24 @@ assert.strictEqual(sealedLifetime.lifetimeLogs, 2);
 assert.strictEqual(stricterQuota(quota({ lifetimeLogs: 1 }), quota({ lifetimeLogs: 2 }), now).lifetimeLogs, 2);
 
 const usedCopy = paywallCopy('free_logs_used', pricing);
-assert.strictEqual(usedCopy.headline, 'Your 2 free food logs are used');
-assert.ok(usedCopy.subheadline.includes('A photo, a barcode, a quick add, or a staple'));
+assert.strictEqual(usedCopy.headline, 'Start your 7-day free trial');
+assert.ok(usedCopy.subheadline.includes('A photo, a barcode, a Quick Add, or a staple'));
 assert.ok(usedCopy.subheadline.includes('You pay nothing today'));
 const usedFallback = paywallCopy('free_logs_used', null);
-assert.strictEqual(usedFallback.headline, 'Your 2 free food logs are used');
+assert.strictEqual(usedFallback.headline, 'Start your 7-day free trial');
+const trialCopy = paywallCopy('trial_required', pricing);
+assert.strictEqual(trialCopy.headline, 'Start your 7-day free trial');
+assert.strictEqual(trialCopy.defaultPlan, 'annual');
+assert.ok(trialCopy.detail.includes('$29.99/year'));
+const trialFallback = paywallCopy('trial_required', null);
+assert.strictEqual(trialFallback.headline, 'Start your 7-day free trial');
+assert.ok(trialFallback.detail.includes('$29.99/year'));
+assert.deepStrictEqual(foodLogAccess(), { allowed: false, reason: 'pending' });
+assert.deepStrictEqual(foodLogAccess(null), { allowed: false, reason: 'pending' });
+assert.deepStrictEqual(foodLogAccess({ quotaReady: false }), { allowed: false, reason: 'pending' });
+assert.deepStrictEqual(foodLogAccess({ isPro: true, quotaReady: false }), { allowed: true, reason: 'pro' });
+assert.deepStrictEqual(foodLogAccess({ isPro: true }), { allowed: true, reason: 'pro' });
+assert.deepStrictEqual(foodLogAccess({ isPro: false, quotaReady: true }), { allowed: false, reason: 'trial' });
+assert.deepStrictEqual(foodLogAccess({ quotaReady: true }), { allowed: false, reason: 'trial' });
 
 console.log('free tier rules: all branches passed');

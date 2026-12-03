@@ -595,7 +595,7 @@ export default function TodayDashboardScreen() {
                 if (!useAppStore.getState().isQuotaReady()) return;
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 if (!useAppStore.getState().canLogAnotherMeal()) {
-                  openPaywall('free_logs_used');
+                  openPaywall('trial_required');
                   return;
                 }
                 setQuickAddVisible(true);
@@ -846,7 +846,7 @@ export default function TodayDashboardScreen() {
         onClose={() => setQuickAddVisible(false)}
         onRequirePaywall={() => {
           setQuickAddVisible(false);
-          setTimeout(() => openPaywall('free_logs_used'), 350);
+          setTimeout(() => openPaywall('trial_required'), 350);
         }}
       />
 
@@ -864,7 +864,11 @@ export default function TodayDashboardScreen() {
         visible={onboardingModalVisible}
         showFreeLogNotice={onboardingModeRef.current === 'intro'}
         onClose={() => {
+          const showTrial = onboardingModeRef.current === 'intro' && !useAppStore.getState().profile.is_pro_subscriber;
           setOnboardingModalVisible(false);
+          if (showTrial) {
+            setTimeout(() => openPaywall('trial_required'), 350);
+          }
         }}
       />
     </ScrollView>

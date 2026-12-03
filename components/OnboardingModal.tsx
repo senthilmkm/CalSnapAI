@@ -678,7 +678,7 @@ export function OnboardingModal({ visible, showFreeLogNotice = false, onClose }:
               </View>
 
               <TouchableOpacity style={styles.launchBtn} onPress={handleComplete} activeOpacity={0.85}>
-                <Text style={styles.launchBtnText}>{showFreeLogNotice ? 'See My Free Logs' : 'Start My Journey'}</Text>
+                <Text style={styles.launchBtnText}>{showFreeLogNotice ? 'See the Trial' : 'Start My Journey'}</Text>
               </TouchableOpacity>
             </View>
           )}
@@ -689,9 +689,9 @@ export function OnboardingModal({ visible, showFreeLogNotice = false, onClose }:
                 <View style={[styles.iconCircle, { backgroundColor: '#EEF2FF' }]}>
                   <Sparkles size={26} color="#4F46E5" />
                 </View>
-                <Text style={styles.stepTitle}>2 free food logs, total.</Text>
+                <Text style={styles.stepTitle}>Your first food log starts a 7-day free trial.</Text>
                 <Text style={styles.stepSubtitle}>
-                  Not 2 per day. A photo, a barcode, a quick add, or a staple each uses one of those 2. Log number 3 starts a 7-day free trial. You pay nothing today.
+                  A photo, a barcode, a Quick Add, or a staple each needs the trial. You pay nothing today. Cancel anytime before the trial ends.
                 </Text>
               </View>
               <TouchableOpacity style={styles.launchBtn} onPress={handleStartJourney} activeOpacity={0.85}>

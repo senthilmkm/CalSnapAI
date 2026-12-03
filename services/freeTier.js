@@ -162,6 +162,12 @@ function lifetimeLimitFromConfig(config) {
   return Math.floor(n);
 }
 
+function foodLogAccess(params) {
+  if (params && params.isPro) return { allowed: true, reason: 'pro' };
+  if (!params || params.quotaReady === false) return { allowed: false, reason: 'pending' };
+  return { allowed: false, reason: 'trial' };
+}
+
 function canUseLifetimeLog(params) {
   const isPro = Boolean(params && params.isPro);
   if (isPro) return { allowed: true, reason: 'pro' };
@@ -211,15 +217,15 @@ function withLaunchPrompt(quota, today) {
 function paywallCopy(reason, config) {
   const days = (config && config.annual && config.annual.trial_days) || (config && config.monthly && config.monthly.trial_days) || 7;
   const free = (config && config.free_tier) || {};
-  const detail = free.limit_detail || '2 free food logs, total. Not 2 per day. A photo, a barcode, a quick add, or a staple each uses one of those 2. Log number 3 starts a 7-day free trial. You pay nothing today. Cancel anytime before the trial ends.';
+  const detail = free.limit_detail || 'A photo, a barcode, a Quick Add, or a staple each needs the 7-day free trial. You pay nothing today. Then $29.99/year or $9.99/month. Cancel anytime before the trial ends.';
   const library = {
     launch: {
-      headline: free.launch_headline || 'One free meal a day',
-      subheadline: free.launch_subheadline || 'Photo, barcode, quick add, and staples share that one daily meal. The 7-day trial logs the rest of your day.',
+      headline: free.launch_headline || 'Start your 7-day free trial',
+      subheadline: free.launch_subheadline || 'A photo, a barcode, a Quick Add, or a staple each needs the trial. You pay nothing today.',
     },
     second_meal: {
-      headline: free.second_meal_headline || "Today's free meal is used",
-      subheadline: free.second_meal_subheadline || 'Your next photo, barcode, quick add, or staple starts the 7-day free trial. You will not be charged today.',
+      headline: free.second_meal_headline || 'Start your 7-day free trial',
+      subheadline: free.second_meal_subheadline || 'You pay nothing today. Cancel anytime before the trial ends.',
     },
     feature: {
       headline: free.feature_headline || 'This unlocks with the 7-day trial',
@@ -230,8 +236,12 @@ function paywallCopy(reason, config) {
       subheadline: (config && config.paywall_subheadline) || 'Zero-friction food logging, weekly calorie banking, and interactive oil sliders.',
     },
     free_logs_used: {
-      headline: free.free_logs_headline || 'Your 2 free food logs are used',
-      subheadline: free.free_logs_subheadline || 'A photo, a barcode, a quick add, or a staple each used one. Start the 7-day free trial to log the next meal. You pay nothing today.',
+      headline: free.free_logs_headline || 'Start your 7-day free trial',
+      subheadline: free.free_logs_subheadline || 'A photo, a barcode, a Quick Add, or a staple each needs the trial. You pay nothing today.',
+    },
+    trial_required: {
+      headline: free.trial_required_headline || 'Start your 7-day free trial',
+      subheadline: free.trial_required_subheadline || 'A photo, a barcode, a Quick Add, or a staple each needs the trial. You pay nothing today.',
     },
   };
   const chosen = library[reason] || library.upgrade;
@@ -245,14 +255,14 @@ function paywallCopy(reason, config) {
 }
 
 function displayPrice(config, tier) {
-  const fallback = tier === 'annual' ? '$49.99' : '$9.99';
+  const fallback = tier === 'annual' ? '$29.99' : '$9.99';
   if (!config || !config[tier] || !config[tier].display_price) return fallback;
   return config[tier].display_price;
 }
 
 function getActivePlanLabel(profile, config) {
   if (!profile || !profile.is_pro_subscriber) {
-    return (config && config.free_tier && config.free_tier.label) || 'Free Tier (2 food logs total)';
+    return (config && config.free_tier && config.free_tier.label) || 'Free — trial needed to log food';
   }
   if (profile.subscription_tier === 'annual') {
     return `🎉 Active Plan: CalSnap AI Pro Annual (${displayPrice(config, 'annual')}/year)`;
@@ -278,6 +288,7 @@ module.exports = {
   applyIncrement,
   dailyLimitFromConfig,
   lifetimeLimitFromConfig,
+  foodLogAccess,
   canUseLifetimeLog,
   canConsume,
   shouldShowLaunchPaywall,

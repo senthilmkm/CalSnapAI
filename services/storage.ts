@@ -2,13 +2,11 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { MealRecord, UserGoals, NotificationSettings, HistorySettings, UserProfile, WeightEntry, StapleItem } from '../types/nutrition';
-import pricingConfig from '../config/pricing.json';
 import type { MealQuota } from './freeTier';
 import {
   applyIncrement,
-  canUseLifetimeLog,
   displayedLogCount,
-  lifetimeLimitFromConfig,
+  foodLogAccess,
   localDayKey,
   profileToQuota,
   sealQuota,
@@ -150,8 +148,6 @@ const INITIAL_WEIGHT_ENTRIES: WeightEntry[] = [
 ];
 
 const getTodayKey = (): string => localDayKey(new Date());
-
-const LIFETIME_LOG_LIMIT = lifetimeLimitFromConfig(pricingConfig);
 
 const EMPTY_MEAL_QUOTA: MealQuota = {
   day: '',
@@ -740,26 +736,25 @@ export const useAppStore = create<AppState>()(
 
       canLogAnotherMeal: () => {
         const state = get();
-        if (state.profile.is_pro_subscriber) return true;
-        if (!isQuotaReady()) return false;
-        const quota = resolvedMealQuota(state.mealQuota, state.profile, new Date());
-        return canUseLifetimeLog({ isPro: false, quota, limit: LIFETIME_LOG_LIMIT }).allowed;
+        return foodLogAccess({
+          isPro: state.profile.is_pro_subscriber,
+          quotaReady: isQuotaReady(),
+        }).allowed;
       },
 
       consumeFreeMealLog: () => {
         const state = get();
-        if (state.profile.is_pro_subscriber) {
-          return { allowed: true, reason: 'pro' as const };
-        }
-        if (!isQuotaReady()) {
+        const access = foodLogAccess({
+          isPro: state.profile.is_pro_subscriber,
+          quotaReady: isQuotaReady(),
+        });
+        if (access.reason === 'pending') {
           return { allowed: false, reason: 'pending' as const };
         }
-        const quota = resolvedMealQuota(state.mealQuota, state.profile, new Date());
-        if (!canUseLifetimeLog({ isPro: false, quota, limit: LIFETIME_LOG_LIMIT }).allowed) {
+        if (!access.allowed) {
           return { allowed: false, reason: 'limit' as const };
         }
-        state.incrementDailyScan();
-        return { allowed: true, reason: 'free' as const };
+        return { allowed: true, reason: 'pro' as const };
       },
 
       markLaunchPaywallShown: () => {

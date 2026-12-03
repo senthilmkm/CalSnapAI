@@ -7,7 +7,7 @@ export interface MealQuota {
   launchPaywallSeen: boolean;
 }
 
-export type PaywallReason = 'launch' | 'second_meal' | 'feature' | 'upgrade' | 'free_logs_used';
+export type PaywallReason = 'launch' | 'second_meal' | 'feature' | 'upgrade' | 'free_logs_used' | 'trial_required';
 
 export interface ConsumeResult {
   allowed: boolean;
@@ -34,6 +34,10 @@ export function sealQuota(ledger: unknown, profile: unknown, now: Date): MealQuo
 export function applyIncrement(quota: unknown, now: Date): MealQuota;
 export function dailyLimitFromConfig(config: unknown): number;
 export function lifetimeLimitFromConfig(config: unknown): number;
+export function foodLogAccess(params?: {
+  isPro?: boolean;
+  quotaReady?: boolean;
+}): { allowed: boolean; reason: 'pro' | 'pending' | 'trial' };
 export function canUseLifetimeLog(params: {
   isPro?: boolean;
   quota?: unknown;

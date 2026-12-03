@@ -135,7 +135,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({ visible, onClose, re
     }
   };
 
-  const logsAreUsed = reason === 'free_logs_used';
+  const logsAreUsed = reason === 'free_logs_used' || reason === 'trial_required';
 
   return (
     <Modal

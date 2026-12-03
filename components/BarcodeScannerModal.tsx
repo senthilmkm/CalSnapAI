@@ -34,7 +34,7 @@ export function BarcodeScannerModal({ visible, onClose, onMealLogged }: BarcodeS
   const [scannedProduct, setScannedProduct] = useState<BarcodeProduct | null>(null);
   const [customCalorieInput, setCustomCalorieInput] = useState<string>('');
   const [paywallVisible, setPaywallVisible] = useState<boolean>(false);
-  const [paywallReason, setPaywallReason] = useState<'second_meal' | 'upgrade' | 'free_logs_used'>('free_logs_used');
+  const [paywallReason, setPaywallReason] = useState<'second_meal' | 'upgrade' | 'trial_required'>('trial_required');
 
   const addMeal = useAppStore((state) => state.addMeal);
 
@@ -48,7 +48,7 @@ export function BarcodeScannerModal({ visible, onClose, onMealLogged }: BarcodeS
     if (!useAppStore.getState().isQuotaReady()) return;
     if (!useAppStore.getState().canLogAnotherMeal()) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-      setPaywallReason('free_logs_used');
+      setPaywallReason('trial_required');
       setPaywallVisible(true);
       return;
     }
@@ -76,7 +76,7 @@ export function BarcodeScannerModal({ visible, onClose, onMealLogged }: BarcodeS
     if (!gate.allowed) {
       if (gate.reason !== 'pending') {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-        setPaywallReason('free_logs_used');
+        setPaywallReason('trial_required');
         setPaywallVisible(true);
       }
       return;

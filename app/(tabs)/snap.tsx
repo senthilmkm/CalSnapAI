@@ -33,8 +33,6 @@ import { AIDataConsentModal } from '../../components/AIDataConsentModal';
 import { sendInstantAsyncMealNotification } from '../../services/notifications';
 import pricingConfig from '../../config/pricing.json';
 
-const LIFETIME_LOG_LIMIT = pricingConfig.free_tier?.lifetime_log_limit ?? 2;
-
 export default function SnapScreen() {
   const router = useRouter();
   const [analyzing, setAnalyzing] = useState(false);
@@ -45,7 +43,7 @@ export default function SnapScreen() {
   const [customNoteDraft, setCustomNoteDraft] = useState('');
   const [currentMealId, setCurrentMealId] = useState<string | null>(null);
   const [paywallVisible, setPaywallVisible] = useState(false);
-  const [paywallReason, setPaywallReason] = useState<'second_meal' | 'feature' | 'upgrade' | 'free_logs_used'>('second_meal');
+  const [paywallReason, setPaywallReason] = useState<'second_meal' | 'feature' | 'upgrade' | 'trial_required'>('second_meal');
   const [barcodeModalVisible, setBarcodeModalVisible] = useState(false);
   const [aiConsentModalVisible, setAiConsentModalVisible] = useState(false);
   const [pendingAIAction, setPendingAIAction] = useState<'camera' | 'gallery' | null>(null);
@@ -137,9 +135,7 @@ export default function SnapScreen() {
   const photoMacrosVisible = showPhotoMacroBar(hasSavedMeal, Boolean(selectedImage), analyzing);
   const oilPill = pillForOil(activeMeal?.estimated_oil_g);
   const isBarcodeMeal = !!activeMeal && (activeMeal.source === 'barcode' || (!activeMeal.source && (activeMeal.ai_tip?.includes('OpenFoodFacts') || activeMeal.ai_tip?.includes('Smart Fallback'))));
-  const lifetimeLogs = useAppStore((state) => state.mealQuota?.lifetimeLogs ?? 0);
   const isFreeTier = !profile.is_pro_subscriber;
-  const snapsRemaining = Math.max(0, LIFETIME_LOG_LIMIT - lifetimeLogs);
 
   const resetSnapView = useCallback((animated = true) => {
     setSelectedImage(null);
@@ -162,7 +158,7 @@ export default function SnapScreen() {
     if (!useAppStore.getState().isQuotaReady()) return false;
     if (!useAppStore.getState().canLogAnotherMeal()) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-      setPaywallReason('free_logs_used');
+      setPaywallReason('trial_required');
       setPaywallVisible(true);
       return false;
     }
@@ -342,7 +338,7 @@ export default function SnapScreen() {
       if (!gate.allowed) {
         if (gate.reason === 'pending') return;
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-        setPaywallReason('free_logs_used');
+        setPaywallReason('trial_required');
         setPaywallVisible(true);
         return;
       }
@@ -372,7 +368,7 @@ export default function SnapScreen() {
     } catch (err: any) {
       if (err?.message === 'QUOTA_EXCEEDED') {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-        setPaywallReason(useAppStore.getState().canLogAnotherMeal() ? 'second_meal' : 'free_logs_used');
+        setPaywallReason(useAppStore.getState().canLogAnotherMeal() ? 'second_meal' : 'trial_required');
         setPaywallVisible(true);
         return;
       }
@@ -466,26 +462,21 @@ export default function SnapScreen() {
         {/* Header */}
       <View style={styles.header}>
         <Text style={styles.screenTitle}>Snap & Log</Text>
-        <TouchableOpacity style={styles.quotaBadge} onPress={() => { if (isFreeTier) { setPaywallReason('upgrade'); setPaywallVisible(true); } }}>
-          <Sparkles size={14} color={isFreeTier ? (snapsRemaining > 0 ? '#10B981' : '#EF4444') : '#10B981'} />
-          <Text style={[styles.quotaText, { color: isFreeTier ? (snapsRemaining > 0 ? '#065F46' : '#DC2626') : '#065F46' }]}>
+        <TouchableOpacity style={styles.quotaBadge} onPress={() => { if (isFreeTier) { setPaywallReason('trial_required'); setPaywallVisible(true); } }}>
+          <Sparkles size={14} color={isFreeTier ? '#4F46E5' : '#10B981'} />
+          <Text style={[styles.quotaText, { color: isFreeTier ? '#4F46E5' : '#065F46' }]}>
             {isFreeTier
-              ? snapsRemaining > 1
-                ? pricingConfig.free_tier?.badge_text_available || '2 free logs left'
-                : snapsRemaining === 1
-                ? pricingConfig.free_tier?.badge_text_one || '1 free log left'
-                : pricingConfig.free_tier?.badge_text_used || 'Free logs used'
+              ? pricingConfig.free_tier?.badge_text_trial || '7-day trial to log'
               : pricingConfig.pro_tier?.badge_text || 'PRO UNLIMITED'}
           </Text>
         </TouchableOpacity>
       </View>
 
-      {/* Free Tier Gate Warning Banner */}
-      {isFreeTier && snapsRemaining === 0 && (
-        <TouchableOpacity style={styles.gateBanner} onPress={() => { setPaywallReason('free_logs_used'); setPaywallVisible(true); }} activeOpacity={0.9}>
-          <AlertCircle size={18} color="#EF4444" />
+      {isFreeTier && (
+        <TouchableOpacity style={styles.gateBanner} onPress={() => { setPaywallReason('trial_required'); setPaywallVisible(true); }} activeOpacity={0.9}>
+          <AlertCircle size={18} color="#4F46E5" />
           <Text style={styles.gateBannerText}>
-            {pricingConfig.free_tier?.banner_text || '🔒 Daily 1 Free AI Scan used. Tap to upgrade to Pro Unlimited!'}
+            {pricingConfig.free_tier?.banner_text || 'A 7-day free trial starts your first food log. You pay nothing today.'}
           </Text>
         </TouchableOpacity>
       )}
@@ -633,7 +624,7 @@ export default function SnapScreen() {
               if (!useAppStore.getState().isQuotaReady()) return;
               if (!useAppStore.getState().canLogAnotherMeal()) {
                 Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-                setPaywallReason('free_logs_used');
+                setPaywallReason('trial_required');
                 setPaywallVisible(true);
                 return;
               }
