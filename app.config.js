@@ -1,11 +1,9 @@
 module.exports = ({ config }) => {
-  const buildNumber = process.env.EAS_BUILD_RUN_NUMBER || config.ios?.buildNumber || "146";
-
   return {
     ...config,
     name: "CalSnap AI",
     slug: "calsnap-ai",
-    version: "1.3.0",
+    version: "1.4.0",
     orientation: "portrait",
     icon: "./assets/images/icon.png",
     scheme: "calsnap",
@@ -18,7 +16,6 @@ module.exports = ({ config }) => {
     ios: {
       supportsTablet: false,
       bundleIdentifier: "com.senthilkannan.calsnapai",
-      buildNumber: buildNumber,
       usesAppleSignIn: true,
       infoPlist: {
         NSCameraUsageDescription: "CalSnap AI needs camera access to identify food items and estimate calories instantly.",

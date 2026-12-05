@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, Modal, TouchableOpacity, ScrollView, StyleSheet, ActivityIndicator, Alert, Platform, Linking } from 'react-native';
-import { X, Check, Zap, ShieldCheck, Sparkles, RefreshCw, Flame, Sliders, FileText, Calendar, Bell, LockOpen } from 'lucide-react-native';
+import { View, Text, Modal, TouchableOpacity, ScrollView, StyleSheet, ActivityIndicator, Alert, Platform, Linking, Image } from 'react-native';
+import { X, Check, Zap, ShieldCheck, Sparkles, RefreshCw, Flame, Sliders, FileText, Calendar, ChevronLeft } from 'lucide-react-native';
 import Purchases, { PurchasesPackage } from 'react-native-purchases';
 import { useAppStore } from '../services/storage';
 import pricingConfig from '../config/pricing.json';
@@ -24,6 +24,17 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({ visible, onClose, re
 
   const signInWithApple = useAppStore((state) => state.signInWithApple);
   const setProfile = useAppStore((state) => state.setProfile);
+  const meals = useAppStore((state) => state.meals);
+  const savedPhoto = [...meals].reverse().find((meal) => {
+    const uri = meal?.image_uri || '';
+    return uri.length > 20 && uri !== 'MOCK_IMAGE_DATA';
+  });
+
+  const markGoalSetup = () => {
+    if (!useAppStore.getState().profile.has_completed_onboarding) {
+      setProfile({ goal_setup_pending: true });
+    }
+  };
 
   // Fetch Offerings from RevenueCat
   useEffect(() => {
@@ -77,9 +88,10 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({ visible, onClose, re
           const prodId = (proEntitlement?.productIdentifier || '').toLowerCase();
           const tier = prodId.includes('yearly') || prodId.includes('annual') || selectedPlan === 'annual' ? 'annual' : 'monthly';
           setProfile({ is_pro_subscriber: true, subscription_tier: tier });
+          markGoalSetup();
           Alert.alert(
-            '🎉 Welcome to CalSnap AI Pro!',
-            `Your ${pricingConfig.annual.trial_days}-Day Free Trial is now active. You will not be charged until your trial ends.`
+            'Welcome to CalSnap AI Pro',
+            `Your ${pricingConfig.annual.trial_days}-day free trial is now active. You will not be charged until your trial ends.`
           );
           onClose();
           return;
@@ -109,6 +121,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({ visible, onClose, re
           const prodId = (proEntitlement?.productIdentifier || '').toLowerCase();
           const tier = prodId.includes('yearly') || prodId.includes('annual') ? 'annual' : 'monthly';
           setProfile({ is_pro_subscriber: true, subscription_tier: tier });
+          markGoalSetup();
           Alert.alert('Purchases Restored', 'Your CalSnap Pro access has been restored!');
           onClose();
           return;
@@ -135,7 +148,88 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({ visible, onClose, re
     }
   };
 
-  const logsAreUsed = reason === 'free_logs_used' || reason === 'trial_required';
+  const isTrialScreen = reason === 'free_logs_used' || reason === 'trial_required';
+  const annualPrice = packages.annual?.product.priceString || pricingConfig.annual.display_price;
+  const monthlyPrice = packages.monthly?.product.priceString || pricingConfig.monthly.display_price;
+  const priceLine = selectedPlan === 'annual'
+    ? `${pricingConfig.annual.trial_days} days free, then ${annualPrice} per year. Cancel anytime.`
+    : `${pricingConfig.monthly.trial_days} days free, then ${monthlyPrice} per month. Cancel anytime.`;
+
+  if (isTrialScreen) {
+    return (
+      <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
+        <View style={styles.container}>
+          <TouchableOpacity
+            style={styles.backCircle}
+            onPress={onClose}
+            accessibilityLabel="Back"
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          >
+            <ChevronLeft size={22} color="#0F172A" />
+          </TouchableOpacity>
+          <ScrollView contentContainerStyle={styles.trialScroll} showsVerticalScrollIndicator={false}>
+            {savedPhoto?.image_uri ? (
+              <Image source={{ uri: savedPhoto.image_uri }} style={styles.trialPhoto} />
+            ) : null}
+            <Text style={styles.trialHeadline}>Start your 7-day free trial to continue</Text>
+            <Text style={styles.trialSub}>You pay nothing today. Cancel anytime.</Text>
+
+            <TouchableOpacity
+              style={[styles.trialPlan, selectedPlan === 'annual' && styles.trialPlanOn]}
+              onPress={() => setSelectedPlan('annual')}
+              activeOpacity={0.9}
+            >
+              <Text style={styles.trialPill}>7 DAYS FREE</Text>
+              <Text style={styles.trialPlanTitle}>Start for free and save 75%</Text>
+              <Text style={styles.trialPlanPrice}>{annualPrice} billed annually</Text>
+              <Text style={styles.trialPlanEq}>{pricingConfig.annual.monthly_equivalent}</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.trialPlan, selectedPlan === 'monthly' && styles.trialPlanOn]}
+              onPress={() => setSelectedPlan('monthly')}
+              activeOpacity={0.9}
+            >
+              <Text style={styles.trialPlanTitle}>Monthly</Text>
+              <Text style={styles.trialPlanPrice}>{monthlyPrice}/mo</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity style={styles.trialCta} onPress={handleStartTrial} disabled={loading} activeOpacity={0.85}>
+              {loading ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <>
+                  <Text style={styles.trialCtaTitle}>Start 7-Day Free Trial</Text>
+                  <Text style={styles.trialCtaSub}>Nothing due today</Text>
+                </>
+              )}
+            </TouchableOpacity>
+            <Text style={styles.trialFine}>{priceLine}</Text>
+
+            <View style={styles.legalFooter}>
+              <TouchableOpacity onPress={() => openURL(TERMS_URL)} style={styles.legalLinkBtn}>
+                <Text style={styles.legalLinkText}>Terms</Text>
+              </TouchableOpacity>
+              <Text style={styles.legalDivider}>·</Text>
+              <TouchableOpacity onPress={() => openURL(PRIVACY_URL)} style={styles.legalLinkBtn}>
+                <Text style={styles.legalLinkText}>Privacy</Text>
+              </TouchableOpacity>
+              <Text style={styles.legalDivider}>·</Text>
+              <TouchableOpacity onPress={handleRestorePurchases} disabled={restoring} style={styles.legalLinkBtn}>
+                {restoring ? (
+                  <ActivityIndicator size="small" color="#4F46E5" />
+                ) : (
+                  <Text style={styles.legalRestoreText}>Restore</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </ScrollView>
+        </View>
+      </Modal>
+    );
+  }
+
+  const logsAreUsed = false;
 
   return (
     <Modal
@@ -192,46 +286,6 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({ visible, onClose, re
                 </View>
               </View>
             ))}
-          </View>
-
-          {/* 7-Day Free Trial Timeline */}
-          <View style={styles.timelineCard}>
-            <Text style={styles.timelineHeading}>How your {copy.trialDays}-day free trial works</Text>
-            <View style={styles.timelineRow}>
-              <View style={styles.timelineTrackCol}>
-                <View style={[styles.timelineDot, { backgroundColor: '#4F46E5' }]}>
-                  <LockOpen size={13} color="#FFF" />
-                </View>
-                <View style={styles.timelineLine} />
-              </View>
-              <View style={styles.timelineTextCol}>
-                <Text style={styles.timelineTitle}>Today: Instant Full Access</Text>
-                <Text style={styles.timelineDesc}>Unlimited AI photo & barcode scans, oil sliders & calorie banking. $0.00 charged.</Text>
-              </View>
-            </View>
-            <View style={styles.timelineRow}>
-              <View style={styles.timelineTrackCol}>
-                <View style={[styles.timelineDot, { backgroundColor: '#F59E0B' }]}>
-                  <Bell size={13} color="#FFF" />
-                </View>
-                <View style={styles.timelineLine} />
-              </View>
-              <View style={styles.timelineTextCol}>
-                <Text style={styles.timelineTitle}>Day {Math.max(1, copy.trialDays - 2)}: Friendly Reminder</Text>
-                <Text style={styles.timelineDesc}>Check your progress before your trial ends — zero surprises.</Text>
-              </View>
-            </View>
-            <View style={styles.timelineRow}>
-              <View style={styles.timelineTrackCol}>
-                <View style={[styles.timelineDot, { backgroundColor: '#10B981' }]}>
-                  <Check size={13} color="#FFF" />
-                </View>
-              </View>
-              <View style={[styles.timelineTextCol, { paddingBottom: 0 }]}>
-                <Text style={styles.timelineTitle}>Day {copy.trialDays}: Trial Ends</Text>
-                <Text style={styles.timelineDesc}>Continue automatically or cancel in 1 tap before Day {copy.trialDays} and pay $0.</Text>
-              </View>
-            </View>
           </View>
 
           {/* Pricing Selection */}
@@ -349,6 +403,111 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#FFFFFF',
+  },
+  backCircle: {
+    position: 'absolute',
+    top: Platform.OS === 'ios' ? 56 : 24,
+    left: 16,
+    zIndex: 10,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  trialScroll: {
+    paddingBottom: 32,
+  },
+  trialPhoto: {
+    width: '100%',
+    height: 280,
+    backgroundColor: '#F8FAFC',
+  },
+  trialHeadline: {
+    fontSize: 28,
+    fontWeight: '800',
+    color: '#0F172A',
+    textAlign: 'center',
+    marginTop: 22,
+    paddingHorizontal: 24,
+  },
+  trialSub: {
+    fontSize: 16,
+    fontWeight: '400',
+    color: '#64748B',
+    textAlign: 'center',
+    marginTop: 8,
+    paddingHorizontal: 24,
+  },
+  trialPlan: {
+    marginHorizontal: 20,
+    marginTop: 14,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
+    backgroundColor: '#FFFFFF',
+    padding: 16,
+  },
+  trialPlanOn: {
+    borderColor: '#0F172A',
+    backgroundColor: '#F8FAFC',
+  },
+  trialPill: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#0F172A',
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '700',
+    overflow: 'hidden',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+    marginBottom: 8,
+  },
+  trialPlanTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  trialPlanPrice: {
+    fontSize: 14,
+    fontWeight: '400',
+    color: '#334155',
+    marginTop: 4,
+  },
+  trialPlanEq: {
+    fontSize: 14,
+    fontWeight: '400',
+    color: '#64748B',
+    marginTop: 2,
+  },
+  trialCta: {
+    marginHorizontal: 20,
+    marginTop: 22,
+    backgroundColor: '#4F46E5',
+    borderRadius: 16,
+    paddingVertical: 14,
+    alignItems: 'center',
+  },
+  trialCtaTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  trialCtaSub: {
+    fontSize: 13,
+    fontWeight: '400',
+    color: '#E0E7FF',
+    marginTop: 2,
+  },
+  trialFine: {
+    fontSize: 13,
+    fontWeight: '400',
+    color: '#64748B',
+    textAlign: 'center',
+    marginTop: 12,
+    paddingHorizontal: 28,
   },
   closeBtn: {
     position: 'absolute',

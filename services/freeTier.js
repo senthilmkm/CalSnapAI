@@ -165,6 +165,9 @@ function lifetimeLimitFromConfig(config) {
 function foodLogAccess(params) {
   if (params && params.isPro) return { allowed: true, reason: 'pro' };
   if (!params || params.quotaReady === false) return { allowed: false, reason: 'pending' };
+  if (params.kind === 'photo' && params.freePhotoUsed !== true) {
+    return { allowed: true, reason: 'free_photo' };
+  }
   return { allowed: false, reason: 'trial' };
 }
 

@@ -123,7 +123,7 @@ export default function InsightsScreen() {
   // Clinical Grade Nutrition Quality Score Algorithm (strictly scoped to rangeMeals)
   let qualityScore = 0;
   let qualityBadge = 'NO DATA';
-  let qualityDesc = `Log meals in this ${chartRange}-day window to calculate your personalized Clinical Nutrition Quality Score.`;
+  let qualityDesc = `Log a meal in this ${chartRange}-day window to see how balanced it is.`;
 
   if (rangeMeals.length > 0) {
     const targetProteinPerMeal = (goals.daily_protein_g || 140) / 3;
@@ -142,12 +142,12 @@ export default function InsightsScreen() {
     const avgOil = rangeMeals.reduce((acc, m) => acc + (Number(m.estimated_oil_g) || 0), 0) / rangeMeals.length;
     const oilPts = avgOil <= 12 ? 20 : avgOil <= 20 ? 12 : 5;
 
-    qualityScore = Math.min(100, Math.max(40, proteinPts + glycemicPts + oilPts));
+    qualityScore = Math.min(100, Math.max(0, proteinPts + glycemicPts + oilPts));
     qualityBadge = qualityScore >= 85 ? 'EXCELLENT' : qualityScore >= 70 ? 'GOOD' : 'FAIR';
-    qualityDesc = `Your ${chartRange}-day avg is ${avgProtein}g protein/meal with ${Math.round(glycemicRatio * 100)}% stable glycemic meals. ${
+    qualityDesc = `Your ${chartRange}-day average is ${avgProtein}g protein per meal. ${Math.round(glycemicRatio * 100)}% of these meals are steady energy. ${
       qualityScore >= 85
-        ? 'Outstanding high-protein distribution with stable blood sugar!'
-        : 'Increase protein & pair carbs with fiber/protein to improve score.'
+        ? 'Protein and energy look steady.'
+        : 'More protein, and pairing carbs with protein, raises this score.'
     }`;
   }
 
@@ -237,10 +237,10 @@ export default function InsightsScreen() {
         {/* Narrative Summary (Explains how the two connect!) */}
         <Text style={styles.outlookNarrative}>
           {loggedDaysCount === 0
-            ? 'Log meals for at least 1 day to generate your personalized clinical deficit and quality score.'
+            ? 'Log a meal to see this week’s calorie pace.'
             : netDeficitSoFar >= 0
-            ? `Your ${chartRange}D diet quality is rated ${qualityBadge} (${qualityScore}/100). Across ${loggedDaysCount} logged days, your net energy deficit puts you on pace for ~${projectedWeeklyFatLossKg} kg fat loss this week!`
-            : `Your energy intake is currently above target (+${Math.abs(netDeficitSoFar)} kcal) across ${loggedDaysCount} logged days. Consider adjusting portion sliders on your next meal to restore your deficit.`}
+            ? `Meal balance for the last ${chartRange} days is ${qualityBadge} (${qualityScore}/100). The last ${loggedDaysCount} logged days are on pace for about ${projectedWeeklyFatLossKg} kg this week.`
+            : `The last ${loggedDaysCount} logged days are ${Math.abs(netDeficitSoFar)} kcal over the target. A smaller portion on the next meal brings the day back down.`}
         </Text>
 
         {realBankedCalories > 0 && (

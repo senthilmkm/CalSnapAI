@@ -49,7 +49,7 @@ interface AppState {
   water_logs: Record<string, number>; // "YYYY-MM-DD" -> total mL
   addWater: (amount_ml: number, dateStr?: string) => void;
   setWaterTarget: (target_ml: number) => void;
-  resetTodayWater: () => void;
+  resetTodayWater: (dateStr?: string) => void;
   getTodayWater: (dateStr?: string) => { current: number; target: number; percentage: number };
 
   // Weight Tracker & History
@@ -88,7 +88,9 @@ interface AppState {
   getTodayScanCount: () => number;
   isQuotaReady: () => boolean;
   canLogAnotherMeal: () => boolean;
+  canLogFoodPhoto: () => boolean;
   consumeFreeMealLog: () => { allowed: boolean; reason: 'pro' | 'free' | 'limit' | 'pending' };
+  consumeFreePhoto: () => { allowed: boolean; reason: 'pro' | 'free' | 'limit' | 'pending' };
   markLaunchPaywallShown: () => void;
   dismissWelcomeCard: () => void;
 
@@ -136,15 +138,6 @@ const INITIAL_STAPLES: StapleItem[] = [
   { id: 'st-3', icon: '🥛', name: 'Oat Milk Latte', calories: 140, protein_g: 3, carbs_g: 16, fat_g: 5, meal_type: 'Breakfast' },
   { id: 'st-4', icon: '🥚', name: '2 Eggs & Toast', calories: 260, protein_g: 15, carbs_g: 22, fat_g: 11, meal_type: 'Breakfast' },
   { id: 'st-5', icon: '🍌', name: 'Banana & Almonds', calories: 190, protein_g: 4, carbs_g: 28, fat_g: 8, meal_type: 'Snack' },
-];
-
-const INITIAL_WEIGHT_ENTRIES: WeightEntry[] = [
-  { id: 'w-1', timestamp: new Date(Date.now() - 25 * 86400000).toISOString(), weight_lbs: 168.5, note: 'Starting weight check-in' },
-  { id: 'w-2', timestamp: new Date(Date.now() - 20 * 86400000).toISOString(), weight_lbs: 167.8, note: 'Morning weigh-in' },
-  { id: 'w-3', timestamp: new Date(Date.now() - 15 * 86400000).toISOString(), weight_lbs: 167.0, note: 'Post workout' },
-  { id: 'w-4', timestamp: new Date(Date.now() - 10 * 86400000).toISOString(), weight_lbs: 166.4, note: 'Mid-month check' },
-  { id: 'w-5', timestamp: new Date(Date.now() - 5 * 86400000).toISOString(), weight_lbs: 165.8, note: 'Morning fast' },
-  { id: 'w-6', timestamp: new Date().toISOString(), weight_lbs: 165.3, note: 'Latest weigh-in' },
 ];
 
 const getTodayKey = (): string => localDayKey(new Date());
@@ -259,6 +252,7 @@ export const useAppStore = create<AppState>()(
               ...state.profile,
               has_completed_onboarding: true,
               onboarding_skipped: false,
+              goal_setup_pending: false,
               has_seen_welcome_card: true,
               current_weight_kg: data.current_weight_kg,
             },
@@ -286,6 +280,7 @@ export const useAppStore = create<AppState>()(
           profile: {
             ...state.profile,
             onboarding_skipped: true,
+            goal_setup_pending: false,
           },
         })),
 
@@ -313,33 +308,30 @@ export const useAppStore = create<AppState>()(
 
       // Water Tracker
       water_target_ml: 2500,
-      water_logs: {
-        [getTodayKey()]: 1250, // Pre-seeded with 1,250 mL today
-      },
+      water_logs: {},
       addWater: (amount_ml, dateStr) => {
         const targetDate = dateStr || getTodayKey();
-        const utcDate = new Date().toISOString().split('T')[0];
+        const add = Number(amount_ml);
+        if (!Number.isFinite(add) || add === 0) return;
         set((state) => {
-          const current = (state.water_logs && (state.water_logs[targetDate] || state.water_logs[utcDate])) || 0;
-          const nextVal = Math.max(0, current + amount_ml);
+          const logs = state.water_logs || {};
+          const current = Number(logs[targetDate]) || 0;
+          const nextVal = Math.max(0, current + add);
           return {
             water_logs: {
-              ...(state.water_logs || {}),
+              ...logs,
               [targetDate]: nextVal,
-              [utcDate]: nextVal,
             },
           };
         });
       },
       setWaterTarget: (target_ml) => set({ water_target_ml: target_ml }),
-      resetTodayWater: () => {
-        const todayStr = getTodayKey();
-        const utcDate = new Date().toISOString().split('T')[0];
+      resetTodayWater: (dateStr?: string) => {
+        const targetDate = dateStr || getTodayKey();
         set((state) => ({
           water_logs: {
             ...(state.water_logs || {}),
-            [todayStr]: 0,
-            [utcDate]: 0,
+            [targetDate]: 0,
           },
         }));
       },
@@ -354,7 +346,7 @@ export const useAppStore = create<AppState>()(
       },
 
       // Weight Tracker
-      weight_entries: INITIAL_WEIGHT_ENTRIES,
+      weight_entries: [],
       addWeightEntry: (weightValue, isKg = false, note) => {
         const numWeight = parseFloat(String(weightValue));
         if (isNaN(numWeight) || numWeight <= 0 || !Number.isFinite(numWeight)) return;
@@ -739,6 +731,19 @@ export const useAppStore = create<AppState>()(
         return foodLogAccess({
           isPro: state.profile.is_pro_subscriber,
           quotaReady: isQuotaReady(),
+          kind: 'other',
+        }).allowed;
+      },
+
+      canLogFoodPhoto: () => {
+        const state = get();
+        const now = new Date();
+        const quota = resolvedMealQuota(state.mealQuota, state.profile, now);
+        return foodLogAccess({
+          isPro: state.profile.is_pro_subscriber,
+          quotaReady: isQuotaReady(),
+          kind: 'photo',
+          freePhotoUsed: quota.lifetimeLogs >= 1,
         }).allowed;
       },
 
@@ -747,12 +752,39 @@ export const useAppStore = create<AppState>()(
         const access = foodLogAccess({
           isPro: state.profile.is_pro_subscriber,
           quotaReady: isQuotaReady(),
+          kind: 'other',
         });
         if (access.reason === 'pending') {
           return { allowed: false, reason: 'pending' as const };
         }
         if (!access.allowed) {
           return { allowed: false, reason: 'limit' as const };
+        }
+        return { allowed: true, reason: 'pro' as const };
+      },
+
+      consumeFreePhoto: () => {
+        const state = get();
+        const now = new Date();
+        const quota = resolvedMealQuota(state.mealQuota, state.profile, now);
+        const access = foodLogAccess({
+          isPro: state.profile.is_pro_subscriber,
+          quotaReady: isQuotaReady(),
+          kind: 'photo',
+          freePhotoUsed: quota.lifetimeLogs >= 1,
+        });
+        if (access.reason === 'pending') {
+          return { allowed: false, reason: 'pending' as const };
+        }
+        if (!access.allowed) {
+          return { allowed: false, reason: 'limit' as const };
+        }
+        if (access.reason === 'free_photo') {
+          set((current) => {
+            const base = resolvedMealQuota(current.mealQuota, current.profile, now);
+            return { mealQuota: applyIncrement(base, now) };
+          });
+          return { allowed: true, reason: 'free' as const };
         }
         return { allowed: true, reason: 'pro' as const };
       },
@@ -795,7 +827,7 @@ export const useAppStore = create<AppState>()(
         let totalBanked = 0;
 
         for (let i = 1; i <= 6; i++) {
-          const day = new Date(now.getTime() - i * 86400000);
+          const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
           const dateKey = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
           const dayUtcKey = day.toISOString().split('T')[0];
           const dayLocalStr = day.toDateString();
@@ -822,6 +854,13 @@ export const useAppStore = create<AppState>()(
     {
       name: 'calsnap-storage-v2',
       storage: createJSONStorage(() => AsyncStorage),
+      merge: (persisted, current) => {
+        const saved = (persisted && typeof persisted === 'object' ? persisted : {}) as Partial<AppState>;
+        const next = { ...current, ...saved };
+        const demoWeightIds = new Set(['w-1', 'w-2', 'w-3', 'w-4', 'w-5', 'w-6']);
+        next.weight_entries = (next.weight_entries || []).filter((entry) => entry && !demoWeightIds.has(entry.id));
+        return next;
+      },
     }
   )
 );

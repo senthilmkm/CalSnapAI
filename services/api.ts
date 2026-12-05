@@ -112,7 +112,7 @@ export async function analyzeMealImage(params: AnalyzeMealParams): Promise<Omit<
   const state = useAppStore.getState();
   const isFreeTier = !state.profile.is_pro_subscriber;
 
-  if (!state.canLogAnotherMeal()) {
+  if (!state.canLogFoodPhoto()) {
     throw new Error('QUOTA_EXCEEDED');
   }
 

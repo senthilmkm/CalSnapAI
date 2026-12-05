@@ -37,7 +37,9 @@ export function lifetimeLimitFromConfig(config: unknown): number;
 export function foodLogAccess(params?: {
   isPro?: boolean;
   quotaReady?: boolean;
-}): { allowed: boolean; reason: 'pro' | 'pending' | 'trial' };
+  kind?: 'photo' | 'other';
+  freePhotoUsed?: boolean;
+}): { allowed: boolean; reason: 'pro' | 'pending' | 'trial' | 'free_photo' };
 export function canUseLifetimeLog(params: {
   isPro?: boolean;
   quota?: unknown;

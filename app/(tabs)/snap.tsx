@@ -15,7 +15,7 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
-import { Camera, Image as ImageIcon, Mic, Zap, Sparkles, AlertCircle, XCircle, HelpCircle, Info, Barcode, Check } from 'lucide-react-native';
+import { Camera, Image as ImageIcon, Mic, Sparkles, XCircle, HelpCircle, Info, Barcode, Check } from 'lucide-react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
@@ -45,6 +45,8 @@ export default function SnapScreen() {
   const [paywallVisible, setPaywallVisible] = useState(false);
   const [paywallReason, setPaywallReason] = useState<'second_meal' | 'feature' | 'upgrade' | 'trial_required'>('second_meal');
   const [barcodeModalVisible, setBarcodeModalVisible] = useState(false);
+  const [extraToolsOpen, setExtraToolsOpen] = useState(false);
+  const [cookingOpen, setCookingOpen] = useState(false);
   const [aiConsentModalVisible, setAiConsentModalVisible] = useState(false);
   const [pendingAIAction, setPendingAIAction] = useState<'camera' | 'gallery' | null>(null);
   const [cookingStyle, setCookingStyle] = useState<'raw' | 'light' | 'heavy'>('light');
@@ -55,30 +57,12 @@ export default function SnapScreen() {
   const [scanPhaseIndex, setScanPhaseIndex] = useState(0);
 
   // Dynamic context-adaptive scan phases
-  const getScanPhases = () => {
-    if (cookingStyle === 'raw') {
-      return [
-        { tag: '3D GEOMETRY', text: 'Scanning 3D food geometry & plate depth...', icon: '🔍' },
-        { tag: 'PRODUCE DETECTION', text: 'Identifying natural produce & piece size...', icon: '🍎' },
-        { tag: 'FIBER & DENSITY', text: 'Evaluating dietary fiber & moisture density...', icon: '🌿' },
-        { tag: 'CLINICAL NUTRITION', text: 'Computing clinical calories & macro distribution...', icon: '📊' },
-      ];
-    }
-    if (cookingStyle === 'heavy') {
-      return [
-        { tag: '3D GEOMETRY', text: 'Scanning 3D food geometry & portion volume...', icon: '🔍' },
-        { tag: 'DISH SEGMENTATION', text: 'Segmenting individual items & curry bases...', icon: '🍛' },
-        { tag: 'FAT CALIBRATION', text: 'Calibrating cooking oil & sauce absorption...', icon: '🧈' },
-        { tag: 'CLINICAL NUTRITION', text: 'Computing clinical calories & macro distribution...', icon: '🎯' },
-      ];
-    }
-    return [
-      { tag: '3D GEOMETRY', text: 'Scanning 3D food geometry & plate dimensions...', icon: '🔍' },
-      { tag: 'PORTION MASS', text: 'Identifying food items & calculating portion mass...', icon: '🥗' },
-      { tag: 'PREPARATION STYLE', text: 'Evaluating prep style & moisture density...', icon: '⚖️' },
-      { tag: 'CLINICAL NUTRITION', text: 'Computing clinical calories & macro distribution...', icon: '🎯' },
-    ];
-  };
+  const getScanPhases = () => [
+    { tag: 'PLATE', text: 'Looking at your plate', icon: '' },
+    { tag: 'FOOD', text: 'Finding the foods', icon: '' },
+    { tag: 'PORTION', text: 'Estimating the portion', icon: '' },
+    { tag: 'CALORIES', text: 'Adding up the calories', icon: '' },
+  ];
 
   const scanPhases = getScanPhases();
 
@@ -143,6 +127,8 @@ export default function SnapScreen() {
     setVoiceNote('');
     setRecordingVoice(false);
     setCookingStyle('light');
+    setExtraToolsOpen(false);
+    setCookingOpen(false);
     scrollRef.current?.scrollTo({ y: 0, animated });
   }, []);
 
@@ -157,6 +143,17 @@ export default function SnapScreen() {
   const verifyPaywallGate = (): boolean => {
     if (!useAppStore.getState().isQuotaReady()) return false;
     if (!useAppStore.getState().canLogAnotherMeal()) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      setPaywallReason('trial_required');
+      setPaywallVisible(true);
+      return false;
+    }
+    return true;
+  };
+
+  const verifyPhotoGate = (): boolean => {
+    if (!useAppStore.getState().isQuotaReady()) return false;
+    if (!useAppStore.getState().canLogFoodPhoto()) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       setPaywallReason('trial_required');
       setPaywallVisible(true);
@@ -282,15 +279,25 @@ export default function SnapScreen() {
   // Launch Native iOS Camera
   const handleCameraSnap = async () => {
     if (analyzing) return;
-    if (!verifyPaywallGate()) return;
+    if (!verifyPhotoGate()) return;
     if (!ensureAIConsent('camera')) return;
     await executeCameraLaunch();
   };
 
+  const openCameraRef = useRef(handleCameraSnap);
+  openCameraRef.current = handleCameraSnap;
+
+  useEffect(() => {
+    const subscription = DeviceEventEmitter.addListener('calsnap:openCamera', () => {
+      openCameraRef.current();
+    });
+    return () => subscription.remove();
+  }, []);
+
   // Launch Native iOS Gallery Picker
   const handlePickImage = async () => {
     if (analyzing) return;
-    if (!verifyPaywallGate()) return;
+    if (!verifyPhotoGate()) return;
     if (!ensureAIConsent('gallery')) return;
     await executeGalleryLaunch();
   };
@@ -334,7 +341,7 @@ export default function SnapScreen() {
       const foodFat = (result.items || []).reduce((sum, item) => sum + (Number(item.fat_g) || 0), 0);
       const plated = totalsWithOil(foodCalories, foodFat, finalOilGrams);
       
-      const gate = useAppStore.getState().consumeFreeMealLog();
+      const gate = useAppStore.getState().consumeFreePhoto();
       if (!gate.allowed) {
         if (gate.reason === 'pending') return;
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
@@ -364,6 +371,10 @@ export default function SnapScreen() {
       setCurrentMealId(newMeal.id);
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       await sendInstantAsyncMealNotification(result.dish_name, plated.totalCalories);
+      if (gate.reason === 'free') {
+        setPaywallReason('trial_required');
+        setPaywallVisible(true);
+      }
 
     } catch (err: any) {
       if (err?.message === 'QUOTA_EXCEEDED') {
@@ -462,37 +473,15 @@ export default function SnapScreen() {
         {/* Header */}
       <View style={styles.header}>
         <Text style={styles.screenTitle}>Snap & Log</Text>
-        <TouchableOpacity style={styles.quotaBadge} onPress={() => { if (isFreeTier) { setPaywallReason('trial_required'); setPaywallVisible(true); } }}>
-          <Sparkles size={14} color={isFreeTier ? '#4F46E5' : '#10B981'} />
-          <Text style={[styles.quotaText, { color: isFreeTier ? '#4F46E5' : '#065F46' }]}>
-            {isFreeTier
-              ? pricingConfig.free_tier?.badge_text_trial || '7-day trial to log'
-              : pricingConfig.pro_tier?.badge_text || 'PRO UNLIMITED'}
-          </Text>
-        </TouchableOpacity>
+        {!isFreeTier && (
+          <View style={styles.quotaBadge}>
+            <Sparkles size={14} color="#10B981" />
+            <Text style={[styles.quotaText, { color: '#065F46' }]}>
+              {pricingConfig.pro_tier?.badge_text || 'PRO UNLIMITED'}
+            </Text>
+          </View>
+        )}
       </View>
-
-      {isFreeTier && (
-        <TouchableOpacity style={styles.gateBanner} onPress={() => { setPaywallReason('trial_required'); setPaywallVisible(true); }} activeOpacity={0.9}>
-          <AlertCircle size={18} color="#4F46E5" />
-          <Text style={styles.gateBannerText}>
-            {pricingConfig.free_tier?.banner_text || 'A 7-day free trial starts your first food log. You pay nothing today.'}
-          </Text>
-        </TouchableOpacity>
-      )}
-
-      {/* Crystal Clear Guided Step Indicator */}
-      {captureChromeVisible && <View style={styles.stepGuideBar}>
-        <View style={styles.stepItem}>
-          <View style={styles.stepCircle}><Text style={styles.stepNum}>1</Text></View>
-          <Text style={styles.stepLabel}>Snap Food Photo</Text>
-        </View>
-        <View style={styles.stepLine} />
-        <View style={styles.stepItem}>
-          <View style={[styles.stepCircle, styles.stepCircleOptional]}><Text style={styles.stepNumOptional}>2</Text></View>
-          <Text style={styles.stepLabel}>Add Note / Sliders</Text>
-        </View>
-      </View>}
 
       <ScrollView ref={scrollRef} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Main Camera Viewfinder Target Box */}
@@ -545,12 +534,12 @@ export default function SnapScreen() {
                 <View style={styles.aiStatusHeader}>
                   <View style={styles.radarLiveDot} />
                   <Text style={styles.aiStatusBadge}>
-                    AI RADAR • {scanPhases[scanPhaseIndex]?.tag || 'ANALYZING'}
+                    Reading your plate
                   </Text>
                 </View>
 
                 <Text style={styles.aiPhaseText}>
-                  {scanPhases[scanPhaseIndex]?.icon} {scanPhases[scanPhaseIndex]?.text}
+                  {scanPhases[scanPhaseIndex]?.text || 'Adding up the calories'}
                 </Text>
 
                 {/* 4-Phase Progress Indicator */}
@@ -594,55 +583,63 @@ export default function SnapScreen() {
           )}
         </View>
 
-        {/* Voice / Text Note Bar */}
-        {captureChromeVisible && <TouchableOpacity
-          style={[styles.voiceBar, recordingVoice && styles.voiceBarActive, !!voiceNote && styles.voiceBarFilled]}
-          onPress={handleToggleVoice}
-          activeOpacity={0.85}
-        >
-          <Mic size={20} color={recordingVoice ? '#EF4444' : voiceNote ? '#047857' : '#4F46E5'} />
-          <Text style={[styles.voiceText, !!voiceNote && styles.voiceTextFilled]}>
-            {recordingVoice
-              ? '🎙️ Recording note... (3s)'
-              : voiceNote
-              ? `Attached Note: "${voiceNote}" (Tap to clear)`
-              : '🎙️ Add Voice/Text Note (Before or after photo)'}
-          </Text>
-          {!!voiceNote && <XCircle size={18} color="#047857" />}
-        </TouchableOpacity>}
-
-        {/* Action Controls Row */}
-        {captureChromeVisible && <View style={styles.actionRow}>
-          <TouchableOpacity style={styles.galleryBtn} onPress={handlePickImage} activeOpacity={0.85}>
-            <ImageIcon size={18} color="#475569" />
-            <Text style={styles.controlBtnLabel}>Photo Library</Text>
-          </TouchableOpacity>
-
+        {captureChromeVisible && !extraToolsOpen && (
           <TouchableOpacity
-            style={styles.barcodeBtn}
+            style={styles.moreWaysBtn}
             onPress={() => {
-              if (!useAppStore.getState().isQuotaReady()) return;
-              if (!useAppStore.getState().canLogAnotherMeal()) {
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-                setPaywallReason('trial_required');
-                setPaywallVisible(true);
-                return;
-              }
-              setBarcodeModalVisible(true);
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setExtraToolsOpen(true);
             }}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.moreWaysText}>Barcode, library, or note</Text>
+          </TouchableOpacity>
+        )}
+
+        {captureChromeVisible && extraToolsOpen && (
+          <TouchableOpacity
+            style={[styles.voiceBar, recordingVoice && styles.voiceBarActive, !!voiceNote && styles.voiceBarFilled]}
+            onPress={handleToggleVoice}
             activeOpacity={0.85}
           >
-            <Barcode size={18} color="#4F46E5" />
-            <Text style={styles.barcodeBtnLabel}>Scan Barcode</Text>
+            <Mic size={20} color={recordingVoice ? '#EF4444' : voiceNote ? '#047857' : '#4F46E5'} />
+            <Text style={[styles.voiceText, !!voiceNote && styles.voiceTextFilled]}>
+              {recordingVoice
+                ? 'Recording note...'
+                : voiceNote
+                ? `Note: "${voiceNote}"`
+                : 'Add a note'}
+            </Text>
+            {!!voiceNote && <XCircle size={18} color="#047857" />}
           </TouchableOpacity>
+        )}
 
-          {isFreeTier && (
-            <TouchableOpacity style={styles.proBtn} onPress={() => { setPaywallReason('upgrade'); setPaywallVisible(true); }} activeOpacity={0.85}>
-              <Zap size={18} color="#D97706" />
-              <Text style={styles.proBtnLabel}>Pro</Text>
+        {captureChromeVisible && extraToolsOpen && (
+          <View style={styles.actionRow}>
+            <TouchableOpacity style={styles.galleryBtn} onPress={handlePickImage} activeOpacity={0.85}>
+              <ImageIcon size={18} color="#475569" />
+              <Text style={styles.controlBtnLabel}>Photo Library</Text>
             </TouchableOpacity>
-          )}
-        </View>}
+
+            <TouchableOpacity
+              style={styles.barcodeBtn}
+              onPress={() => {
+                if (!useAppStore.getState().isQuotaReady()) return;
+                if (!useAppStore.getState().canLogAnotherMeal()) {
+                  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+                  setPaywallReason('trial_required');
+                  setPaywallVisible(true);
+                  return;
+                }
+                setBarcodeModalVisible(true);
+              }}
+              activeOpacity={0.85}
+            >
+              <Barcode size={18} color="#4F46E5" />
+              <Text style={styles.barcodeBtnLabel}>Scan Barcode</Text>
+            </TouchableOpacity>
+          </View>
+        )}
 
         {/* Live Interactive Results Container */}
         {activeMeal && (
@@ -661,7 +658,7 @@ export default function SnapScreen() {
                 <View style={styles.autoSavedBadge}>
                   <Check size={11} color="#059669" strokeWidth={3} />
                   <Text style={styles.autoSavedBadgeText}>
-                    Auto-Saved to {activeMeal.meal_type || 'Journal'}
+                    Saved to {activeMeal.meal_type || 'Today'}
                   </Text>
                 </View>
                 <Text style={styles.dishTitle} numberOfLines={2} ellipsizeMode="tail">
@@ -707,8 +704,18 @@ export default function SnapScreen() {
             {/* Quick Cooking Style Adjuster (Only for AI Camera Plate Scans) */}
             {!isBarcodeMeal && (
               <View style={styles.cookingBlock}>
-                <Text style={styles.chipSectionLabel}>How it was cooked</Text>
-                <View style={styles.cookingStyleRow}>
+                <TouchableOpacity
+                  style={styles.cookingToggle}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    setCookingOpen((open) => !open);
+                  }}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.chipSectionLabel}>How it was cooked</Text>
+                  <Text style={styles.cookingToggleHint}>{cookingOpen ? 'Hide' : 'Adjust'}</Text>
+                </TouchableOpacity>
+                {cookingOpen && <View style={styles.cookingStyleRow}>
                   <TouchableOpacity
                     style={[styles.stylePill, oilPill === 'raw' && styles.stylePillOn]}
                     onPress={() => {
@@ -745,7 +752,7 @@ export default function SnapScreen() {
                     <Text style={[styles.stylePillText, oilPill === 'heavy' && styles.stylePillTextOn]}>Homestyle</Text>
                     <Text style={[styles.stylePillSub, oilPill === 'heavy' && styles.stylePillTextOn]}>+15g</Text>
                   </TouchableOpacity>
-                </View>
+                </View>}
               </View>
             )}
 
@@ -1358,6 +1365,26 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: '#334155',
+  },
+  moreWaysBtn: {
+    alignItems: 'center',
+    paddingVertical: 12,
+    marginBottom: 8,
+  },
+  moreWaysText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#64748B',
+  },
+  cookingToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  cookingToggleHint: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#64748B',
   },
   actionRow: {
     flexDirection: 'row',

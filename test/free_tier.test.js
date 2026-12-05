@@ -238,5 +238,11 @@ assert.deepStrictEqual(foodLogAccess({ isPro: true, quotaReady: false }), { allo
 assert.deepStrictEqual(foodLogAccess({ isPro: true }), { allowed: true, reason: 'pro' });
 assert.deepStrictEqual(foodLogAccess({ isPro: false, quotaReady: true }), { allowed: false, reason: 'trial' });
 assert.deepStrictEqual(foodLogAccess({ quotaReady: true }), { allowed: false, reason: 'trial' });
+assert.deepStrictEqual(foodLogAccess({ isPro: false, quotaReady: true, kind: 'photo', freePhotoUsed: false }), { allowed: true, reason: 'free_photo' });
+assert.deepStrictEqual(foodLogAccess({ quotaReady: true, kind: 'photo' }), { allowed: true, reason: 'free_photo' });
+assert.deepStrictEqual(foodLogAccess({ quotaReady: true, kind: 'photo', freePhotoUsed: true }), { allowed: false, reason: 'trial' });
+assert.deepStrictEqual(foodLogAccess({ isPro: true, quotaReady: true, kind: 'photo', freePhotoUsed: true }), { allowed: true, reason: 'pro' });
+assert.deepStrictEqual(foodLogAccess({ quotaReady: false, kind: 'photo', freePhotoUsed: false }), { allowed: false, reason: 'pending' });
+assert.deepStrictEqual(foodLogAccess({ quotaReady: true, kind: 'other' }), { allowed: false, reason: 'trial' });
 
 console.log('free tier rules: all branches passed');

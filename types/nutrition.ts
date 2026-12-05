@@ -83,6 +83,7 @@ export interface UserProfile {
   subscription_tier?: 'annual' | 'monthly' | 'free';
   has_completed_onboarding?: boolean;
   onboarding_skipped?: boolean;
+  goal_setup_pending?: boolean;
   streak_days: number;
   streak_freeze_count: number;
   last_logged_date?: string;

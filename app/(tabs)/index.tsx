@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import pricingConfig from '../../config/pricing.json';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Image, Alert, AppState } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Image, Alert, AppState, DeviceEventEmitter } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Flame, Plus, ChevronRight, ChevronLeft, ChevronDown, ChevronUp, Calendar, Zap, ShieldCheck, Trash2, Sparkles, Scale, Clock, Timer, X, Target } from 'lucide-react-native';
+import { Flame, ChevronRight, ChevronLeft, ChevronDown, ChevronUp, Calendar, Zap, ShieldCheck, Trash2, Sparkles, Target } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useAppStore } from '../../services/storage';
 import { MacroRing } from '../../components/MacroRing';
@@ -14,6 +14,8 @@ import { StaplesBar } from '../../components/StaplesBar';
 import { QuickAddModal } from '../../components/QuickAddModal';
 import { WeightLogModal } from '../../components/WeightLogModal';
 import { OnboardingModal } from '../../components/OnboardingModal';
+import { FirstOpenDemo } from '../../components/FirstOpenDemo';
+import { router } from 'expo-router';
 import { AnimatedHourglass } from '../../components/AnimatedHourglass';
 import { MealRecord } from '../../types/nutrition';
 import { PaywallReason } from '../../services/freeTier';
@@ -25,6 +27,7 @@ export default function TodayDashboardScreen() {
   const [quickAddVisible, setQuickAddVisible] = useState(false);
   const [weightLogVisible, setWeightLogVisible] = useState(false);
   const [onboardingModalVisible, setOnboardingModalVisible] = useState(false);
+  const [demoVisible, setDemoVisible] = useState(false);
   const [storageReady, setStorageReady] = useState(useAppStore.persist.hasHydrated());
   const onboardingModeRef = useRef<'intro' | 'editor'>('intro');
   const onboardingVisibleRef = useRef(false);
@@ -34,6 +37,7 @@ export default function TodayDashboardScreen() {
   const [selectedDateOffset, setSelectedDateOffset] = useState<number>(0); // 0 = Today, -1 = Yesterday, etc.
 
   const meals = useAppStore((state) => state.meals);
+  const mealQuota = useAppStore((state) => state.mealQuota);
   const profile = useAppStore((state) => state.profile);
   const goals = useAppStore((state) => state.goals);
   const getMealsForDate = useAppStore((state) => state.getMealsForDate);
@@ -134,12 +138,16 @@ export default function TodayDashboardScreen() {
   useEffect(() => {
     if (!storageReady) return;
     if (profile.has_completed_onboarding || profile.onboarding_skipped) return;
-    const timer = setTimeout(() => {
-      onboardingModeRef.current = 'intro';
-      setOnboardingModalVisible(true);
-    }, 400);
+    const timer = setTimeout(() => setDemoVisible(true), 400);
     return () => clearTimeout(timer);
   }, [storageReady, profile.has_completed_onboarding, profile.onboarding_skipped]);
+
+  useEffect(() => {
+    if (!storageReady) return;
+    if (!profile.goal_setup_pending || profile.has_completed_onboarding) return;
+    onboardingModeRef.current = 'editor';
+    setOnboardingModalVisible(true);
+  }, [storageReady, profile.goal_setup_pending, profile.has_completed_onboarding]);
 
   const formatRoadmapDate = (dateStr?: string) => {
     if (!dateStr) return '';
@@ -215,7 +223,7 @@ export default function TodayDashboardScreen() {
           text: 'Reset Water to 0 ml',
           style: 'destructive',
           onPress: () => {
-            resetTodayWater();
+            resetTodayWater(selectedDateStr);
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
           },
         },
@@ -269,11 +277,17 @@ export default function TodayDashboardScreen() {
         </View>
 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          {/* Combined Streak & Freeze Badge */}
-          <TouchableOpacity style={styles.streakBadge} onPress={handleShieldPress} activeOpacity={0.8}>
-            <Flame size={15} color="#FF6B00" fill="#FF6B00" />
-            <Text style={styles.streakText}>{profile.streak_days}d Streak  •  🧊 {profile.streak_freeze_count ?? 1}</Text>
-          </TouchableOpacity>
+          {profile.is_pro_subscriber ? (
+            <TouchableOpacity style={styles.streakBadge} onPress={handleShieldPress} activeOpacity={0.8}>
+              <Flame size={15} color="#FF6B00" fill="#FF6B00" />
+              <Text style={styles.streakText}>{profile.streak_days}d Streak  •  🧊 {profile.streak_freeze_count ?? 1}</Text>
+            </TouchableOpacity>
+          ) : profile.streak_days >= 1 ? (
+            <TouchableOpacity style={styles.streakBadge} onPress={handleShieldPress} activeOpacity={0.8}>
+              <Flame size={15} color="#FF6B00" fill="#FF6B00" />
+              <Text style={styles.streakText}>{profile.streak_days}d Streak</Text>
+            </TouchableOpacity>
+          ) : null}
         </View>
       </View>
 
@@ -283,7 +297,9 @@ export default function TodayDashboardScreen() {
           <View style={{ flex: 1, paddingRight: 8 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 }}>
               <Sparkles size={16} color="#4F46E5" />
-              <Text style={styles.roadmapPromptTitle}>Personalize Your Finish Line</Text>
+              <Text style={styles.roadmapPromptTitle}>
+                {profile.is_pro_subscriber ? 'Personalize Your Finish Line' : 'Set your calorie target'}
+              </Text>
             </View>
             <Text style={styles.roadmapPromptSub}>
               Calculate your tailored calorie target & projected goal date in 30 seconds.
@@ -403,15 +419,10 @@ export default function TodayDashboardScreen() {
         </View>
       )}
 
-      {/* Pro Banner if Free Tier */}
-      {!profile.is_pro_subscriber && (
+      {!profile.is_pro_subscriber && (mealQuota?.lifetimeLogs ?? 0) >= 1 && (
         <TouchableOpacity style={styles.proBanner} onPress={() => openPaywall('launch')} activeOpacity={0.9}>
           <View style={{ flex: 1, paddingRight: 8 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Zap size={16} color="#4F46E5" />
-              <Text style={styles.proBannerText}>{pricingConfig.banner_text}</Text>
-            </View>
-            <Text style={styles.proBannerSub}>{pricingConfig.free_tier.home_note}</Text>
+            <Text style={styles.proBannerText}>The next food log starts a 7-day free trial. Nothing is due today.</Text>
           </View>
           <ChevronRight size={16} color="#4F46E5" />
         </TouchableOpacity>
@@ -470,11 +481,9 @@ export default function TodayDashboardScreen() {
         </View>
       </View>
 
-      {/* Compact Daily Habit Bar: Water (Left) + Fasting (Right) */}
       <View style={styles.compactHabitsRow}>
-        {/* Water Mini Card */}
         <TouchableOpacity
-          style={styles.compactHabitCard}
+          style={styles.smallHabit}
           onPress={() => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
             addWater(250, selectedDateStr);
@@ -482,139 +491,105 @@ export default function TodayDashboardScreen() {
           onLongPress={handleWaterOptions}
           activeOpacity={0.7}
         >
-          <View style={styles.compactHabitTop}>
-            <Text style={styles.compactHabitTitle}>💧 Water Tracker</Text>
-            <View style={styles.waterQuickAddMini}>
-              <Text style={styles.waterQuickAddMiniText}>+250ml</Text>
-            </View>
-          </View>
-          <Text style={styles.compactHabitValue}>
-            {todayWater.current} <Text style={styles.compactHabitUnit}>/ {todayWater.target} ml</Text>
+          <Text style={styles.smallHabitLabel}>Water</Text>
+          <Text style={styles.smallHabitValue} numberOfLines={1}>
+            {todayWater.current}/{todayWater.target} ml
           </Text>
         </TouchableOpacity>
 
-        {/* Fasting Mini Card */}
         <TouchableOpacity
-          style={[styles.compactHabitCard, fastingInfo.isFasting && { borderColor: '#A7F3D0', backgroundColor: '#ECFDF5' }]}
+          style={styles.smallHabit}
           onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-            toggleFastState();
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            setWeightLogVisible(true);
           }}
-          onLongPress={handleSelectFastingProtocol}
           activeOpacity={0.7}
         >
-          <View style={styles.compactHabitTop}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-              <AnimatedHourglass
-                isFasting={fastingInfo.isFasting}
-                size={13}
-                color={fastingInfo.isFasting ? '#047857' : '#64748B'}
-              />
-              <Text style={[styles.compactHabitTitle, fastingInfo.isFasting && { color: '#047857' }]}>
-                Fasting
-              </Text>
-            </View>
-            <TouchableOpacity
-              style={[styles.fastingProtocolMini, fastingInfo.isFasting && styles.fastingProtocolMiniActive]}
-              onPress={handleSelectFastingProtocol}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              activeOpacity={0.7}
-            >
-              <Text style={[styles.fastingProtocolMiniText, fastingInfo.isFasting && styles.fastingProtocolMiniTextActive]}>
-                {profile.fasting_protocol || '16:8'}
-              </Text>
-              <ChevronDown
-                size={10}
-                color={fastingInfo.isFasting ? '#065F46' : '#64748B'}
-              />
-            </TouchableOpacity>
-          </View>
-          <Text style={[styles.compactHabitValue, fastingInfo.isFasting && { color: '#047857' }]}>
-            {fastingInfo.isFasting ? `${fastingInfo.formattedTime} Active` : 'Tap to Start'}
+          <Text style={styles.smallHabitLabel}>Weight</Text>
+          <Text style={styles.smallHabitValue} numberOfLines={1}>
+            {profile.current_weight_kg
+              ? goals.weight_unit === 'kg'
+                ? `${profile.current_weight_kg} kg`
+                : `${Math.round(profile.current_weight_kg * 2.20462 * 10) / 10} lbs`
+              : 'Log'}
           </Text>
         </TouchableOpacity>
       </View>
 
-      {/* 1-Tap Staples & Quick Log Bar */}
-      <StaplesBar selectedDateStr={selectedDateStr} />
-
-      {/* De-cluttered Accordion: Collapsible Health Utilities & Forecasts */}
       <TouchableOpacity
-        style={styles.utilityAccordionBtn}
+        style={styles.moreLink}
         onPress={() => {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
           setShowUtilities((prev) => !prev);
         }}
         activeOpacity={0.8}
       >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Zap size={16} color="#4F46E5" />
-          <Text style={styles.utilityAccordionTitle}>Health & Extra Utilities</Text>
-        </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-          <Text style={{ fontSize: 11, fontWeight: '700', color: '#4F46E5' }}>
-            {showUtilities ? 'Hide' : 'Weight, Quick Add, Glucose'}
-          </Text>
-          {showUtilities ? <ChevronUp size={16} color="#4F46E5" /> : <ChevronDown size={16} color="#4F46E5" />}
-        </View>
+        <Text style={styles.moreLinkText}>
+          {showUtilities ? 'Hide extras' : 'Staples, Quick Add, fasting'}
+        </Text>
+        {showUtilities ? <ChevronUp size={14} color="#64748B" /> : <ChevronDown size={14} color="#64748B" />}
       </TouchableOpacity>
 
       {showUtilities && (
-        <View style={styles.utilityVaultCard}>
-          <Text style={styles.utilityVaultHeader}>🛠️ HEALTH UTILITIES VAULT</Text>
-          {/* 2-Card Action Row: Scale Weight & 3s Quick Add */}
-          <View style={styles.quickCardsRow}>
-            {/* Card 1: Scale Weight Logger */}
-            <TouchableOpacity
-              style={styles.quickCard}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                setWeightLogVisible(true);
-              }}
-              activeOpacity={0.8}
-            >
-              <View style={styles.cardHeaderIconRow}>
-                <View style={[styles.iconCircle, { backgroundColor: '#EEF2FF' }]}>
-                  <Scale size={16} color="#4F46E5" />
-                </View>
-              </View>
-              <Text style={styles.quickCardTitle}>Scale Weight</Text>
-              <Text style={styles.quickCardVal} numberOfLines={1}>
-                {profile.current_weight_kg
-                  ? goals.weight_unit === 'kg'
-                    ? `${profile.current_weight_kg} kg`
-                    : `${Math.round(profile.current_weight_kg * 2.20462 * 10) / 10} lbs`
-                  : 'Log Weight'}
-              </Text>
-            </TouchableOpacity>
+        <View style={styles.morePanel}>
+          <StaplesBar selectedDateStr={selectedDateStr} />
+          <TouchableOpacity
+            style={styles.moreAction}
+            onPress={() => {
+              if (!useAppStore.getState().isQuotaReady()) return;
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              if (!useAppStore.getState().canLogAnotherMeal()) {
+                openPaywall('trial_required');
+                return;
+              }
+              setQuickAddVisible(true);
+            }}
+            activeOpacity={0.8}
+          >
+            <Zap size={16} color="#16A34A" />
+            <Text style={styles.moreActionText}>Quick Add</Text>
+          </TouchableOpacity>
 
-            {/* Card 2: Emergency 3-Sec Quick Add */}
-            <TouchableOpacity
-              style={styles.quickCard}
-              onPress={() => {
-                if (!useAppStore.getState().isQuotaReady()) return;
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                if (!useAppStore.getState().canLogAnotherMeal()) {
-                  openPaywall('trial_required');
-                  return;
-                }
-                setQuickAddVisible(true);
-              }}
-              activeOpacity={0.8}
-            >
-              <View style={styles.cardHeaderIconRow}>
-                <View style={[styles.iconCircle, { backgroundColor: '#F0FDF4' }]}>
-                  <Zap size={16} color="#16A34A" />
-                </View>
+          <TouchableOpacity
+            style={[styles.compactHabitCard, fastingInfo.isFasting && { borderColor: '#A7F3D0', backgroundColor: '#ECFDF5' }]}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              toggleFastState();
+            }}
+            onLongPress={handleSelectFastingProtocol}
+            activeOpacity={0.7}
+          >
+            <View style={styles.compactHabitTop}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                <AnimatedHourglass
+                  isFasting={fastingInfo.isFasting}
+                  size={13}
+                  color={fastingInfo.isFasting ? '#047857' : '#64748B'}
+                />
+                <Text style={[styles.compactHabitTitle, fastingInfo.isFasting && { color: '#047857' }]}>
+                  Fasting
+                </Text>
               </View>
-              <Text style={styles.quickCardTitle}>3s Quick Add</Text>
-              <Text style={styles.quickCardVal} numberOfLines={1}>
-                + Instant Log
-              </Text>
-            </TouchableOpacity>
-          </View>
+              <TouchableOpacity
+                style={[styles.fastingProtocolMini, fastingInfo.isFasting && styles.fastingProtocolMiniActive]}
+                onPress={handleSelectFastingProtocol}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                activeOpacity={0.7}
+              >
+                <Text style={[styles.fastingProtocolMiniText, fastingInfo.isFasting && styles.fastingProtocolMiniTextActive]}>
+                  {profile.fasting_protocol || '16:8'}
+                </Text>
+                <ChevronDown
+                  size={10}
+                  color={fastingInfo.isFasting ? '#065F46' : '#64748B'}
+                />
+              </TouchableOpacity>
+            </View>
+            <Text style={[styles.compactHabitValue, fastingInfo.isFasting && { color: '#047857' }]}>
+              {fastingInfo.isFasting ? `${fastingInfo.formattedTime} Active` : 'Tap to Start'}
+            </Text>
+          </TouchableOpacity>
 
-          {/* Glucose & Energy Crash Forecast */}
           <TouchableOpacity
             style={styles.glucoseCard}
             onPress={() => {
@@ -633,7 +608,7 @@ export default function TodayDashboardScreen() {
             </View>
             {!profile.is_pro_subscriber ? (
               <Text style={[styles.glucoseText, { color: '#4F46E5', fontWeight: '700' }]}>
-                {pricingConfig.glucose_lock_notice || '🔒 Upgrade to Pro to unlock AI glucose impact & energy crash predictions.'}
+                {pricingConfig.glucose_lock_notice || 'Upgrade to Pro to unlock glucose and energy notes.'}
               </Text>
             ) : (
               <Text style={[styles.glucoseText, { color: dayStability.tone === 'caution' ? '#B45309' : '#047857' }]}>
@@ -860,6 +835,20 @@ export default function TodayDashboardScreen() {
       <MealDetailSheet meal={detailMeal} onClose={() => setDetailMeal(null)} />
 
       {/* 30-Second First-Launch Onboarding Modal (Option A) */}
+      <FirstOpenDemo
+        visible={demoVisible}
+        onNotNow={() => {
+          useAppStore.getState().skipOnboarding();
+          setDemoVisible(false);
+        }}
+        onSnap={() => {
+          useAppStore.getState().skipOnboarding();
+          setDemoVisible(false);
+          router.push('/(tabs)/snap');
+          setTimeout(() => DeviceEventEmitter.emit('calsnap:openCamera'), 450);
+        }}
+      />
+
       <OnboardingModal
         visible={onboardingModalVisible}
         showFreeLogNotice={onboardingModeRef.current === 'intro'}
@@ -963,54 +952,68 @@ const styles = StyleSheet.create({
     color: '#4338CA',
     marginTop: 4,
   },
-  quickCardsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 14,
-  },
-  quickCard: {
-    flex: 1,
-    height: 88,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    padding: 10,
-    justifyContent: 'space-between',
-    borderWidth: 1.5,
-    borderColor: '#CBD5E1',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.03,
-    shadowRadius: 6,
-    elevation: 2,
-  },
-  cardHeaderIconRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  iconCircle: {
-    width: 28,
-    height: 28,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  quickCardTitle: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#64748B',
-    marginTop: 4,
-  },
-  quickCardVal: {
-    fontSize: 13,
-    fontWeight: '900',
-    color: '#0F172A',
-  },
   compactHabitsRow: {
     flexDirection: 'row',
+    gap: 8,
+    marginBottom: 8,
+  },
+  smallHabit: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    gap: 8,
+  },
+  smallHabitLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#64748B',
+  },
+  smallHabitValue: {
+    flex: 1,
+    textAlign: 'right',
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  moreLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingVertical: 6,
+    marginBottom: 4,
+  },
+  moreLinkText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#64748B',
+  },
+  morePanel: {
     gap: 10,
-    marginBottom: 12,
+    marginBottom: 8,
+  },
+  moreAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    paddingVertical: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  moreActionText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#0F172A',
   },
   compactHabitCard: {
     flex: 1,
@@ -1113,41 +1116,6 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 11,
     fontWeight: '800',
-  },
-  utilityAccordionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#EEF2FF',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderRadius: 16,
-    marginTop: 10,
-    marginBottom: 8,
-    borderWidth: 1.5,
-    borderColor: '#A5B4FC',
-  },
-  utilityAccordionTitle: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#4F46E5',
-  },
-  utilityVaultCard: {
-    backgroundColor: '#F1F5F9',
-    borderRadius: 20,
-    padding: 12,
-    marginTop: 6,
-    marginBottom: 10,
-    borderWidth: 1.5,
-    borderColor: '#CBD5E1',
-  },
-  utilityVaultHeader: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#64748B',
-    letterSpacing: 0.8,
-    marginBottom: 10,
-    marginLeft: 2,
   },
   sectionDivider: {
     height: 1.5,
