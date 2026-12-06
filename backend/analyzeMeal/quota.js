@@ -1,43 +1,96 @@
-const QUOTA_CLEANUP_LIMIT = 25000;
+const crypto = require("crypto");
 
-function dayKey(now) {
-  return now.toISOString().split("T")[0];
+const LIFETIME_FREE_PHOTO_LIMIT = 1;
+const COLLECTION = "freePhotoAnalyses";
+
+function photoDocId(userId) {
+  return crypto.createHash("sha256").update(String(userId)).digest("hex");
 }
 
-function quotaMapKey(userId, now) {
-  return `${userId}:${dayKey(now)}`;
+function createMemoryQuota() {
+  const counts = new Map();
+  return {
+    async reserve(userId) {
+      const count = counts.get(userId) || 0;
+      if (count >= LIFETIME_FREE_PHOTO_LIMIT) return false;
+      counts.set(userId, count + 1);
+      return true;
+    },
+    async release(userId) {
+      const count = counts.get(userId) || 0;
+      if (count < 1) return;
+      counts.set(userId, count - 1);
+    },
+    clear() {
+      counts.clear();
+    },
+  };
 }
 
-function dailySnapLimit(rawLimit) {
-  const parsed = parseInt(rawLimit, 10);
-  if (!Number.isFinite(parsed) || parsed < 1) return 1;
-  return parsed;
-}
+let firestoreDb = null;
 
-function canUseDailySnap(map, userId, isPro, now, limit) {
-  if (isPro) return true;
-  return (map.get(quotaMapKey(userId, now)) || 0) < limit;
-}
-
-function recordDailySnap(map, userId, isPro, now, cleanupLimit = QUOTA_CLEANUP_LIMIT) {
-  if (isPro) return;
-  const day = dayKey(now);
-  const key = quotaMapKey(userId, now);
-  map.set(key, (map.get(key) || 0) + 1);
-  if (map.size > cleanupLimit) {
-    for (const [entry] of map.entries()) {
-      if (!String(entry).endsWith(day)) {
-        map.delete(entry);
-      }
-    }
+function firestore() {
+  if (!firestoreDb) {
+    const { Firestore } = require("@google-cloud/firestore");
+    firestoreDb = new Firestore();
   }
+  return firestoreDb;
+}
+
+function createFirestoreQuota() {
+  return {
+    async reserve(userId) {
+      const ref = firestore().collection(COLLECTION).doc(photoDocId(userId));
+      return firestore().runTransaction(async (tx) => {
+        const snap = await tx.get(ref);
+        const count = snap.exists ? Number(snap.get("count")) || 0 : 0;
+        if (count >= LIFETIME_FREE_PHOTO_LIMIT) return false;
+        tx.set(ref, { count: count + 1, updatedAt: new Date().toISOString() }, { merge: true });
+        return true;
+      });
+    },
+    async release(userId) {
+      const ref = firestore().collection(COLLECTION).doc(photoDocId(userId));
+      await firestore().runTransaction(async (tx) => {
+        const snap = await tx.get(ref);
+        if (!snap.exists) return;
+        const count = Number(snap.get("count")) || 0;
+        if (count < 1) return;
+        tx.set(ref, { count: count - 1, updatedAt: new Date().toISOString() }, { merge: true });
+      });
+    },
+    clear() {},
+  };
+}
+
+function createQuotaGate(options = {}) {
+  const useFirestore = options.useFirestore != null
+    ? options.useFirestore
+    : Boolean(process.env.K_SERVICE);
+  const store = useFirestore ? createFirestoreQuota() : createMemoryQuota();
+
+  return {
+    async claim(userId) {
+      try {
+        const reserved = await store.reserve(userId);
+        return reserved ? "claimed" : "used";
+      } catch (error) {
+        console.error("Free photo quota check failed");
+        return "unavailable";
+      }
+    },
+    async release(userId) {
+      await store.release(userId);
+    },
+    clear() {
+      store.clear();
+    },
+  };
 }
 
 module.exports = {
-  QUOTA_CLEANUP_LIMIT,
-  dayKey,
-  quotaMapKey,
-  dailySnapLimit,
-  canUseDailySnap,
-  recordDailySnap,
+  LIFETIME_FREE_PHOTO_LIMIT,
+  photoDocId,
+  createMemoryQuota,
+  createQuotaGate,
 };

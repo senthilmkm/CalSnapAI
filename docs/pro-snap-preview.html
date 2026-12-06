@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CalSnap AI — Pro snap</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #0F172A;
+      --muted: #64748B;
+      --line: #E2E8F0;
+      --bg: #F8FAFC;
+      --indigo: #4F46E5;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 "Segoe UI", sans-serif; }
+    header.page { padding: 28px 24px 8px; max-width: 1100px; }
+    h1 { margin: 0 0 8px; font-size: 28px; }
+    .lead { margin: 0; max-width: 760px; color: #334155; }
+    .step { padding: 8px 0 28px; }
+    .step h2 { margin: 0; padding: 18px 24px 10px; font-size: 18px; }
+    .row { display: flex; gap: 20px; align-items: flex-start; overflow-x: auto; padding: 0 24px 8px; }
+    figure { margin: 0; flex: 0 0 300px; }
+    figcaption { margin: 0 0 8px; font-size: 13px; font-weight: 700; color: #3730A3; }
+    figcaption span { display: block; margin-top: 2px; font-weight: 400; color: var(--muted); }
+    .phone {
+      width: 300px;
+      background: var(--bg);
+      border: 1px solid #CBD5E1;
+      border-radius: 28px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+    }
+    .status { height: 28px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; font-size: 11px; font-weight: 700; }
+    .screen-title { margin: 4px 16px 8px; font-size: 22px; font-weight: 800; }
+    .head { display: flex; justify-content: space-between; align-items: flex-start; padding-right: 12px; }
+    .badge { margin-top: 8px; background: #ECFDF5; color: #065F46; border-radius: 999px; padding: 4px 8px; font-size: 10px; font-weight: 800; }
+    .frame, .shot {
+      margin: 8px 16px;
+      border-radius: 20px;
+      overflow: hidden;
+      background: #0F172A;
+      color: white;
+    }
+    .frame { height: 250px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+    .cam { width: 52px; height: 52px; border-radius: 26px; background: var(--indigo); margin-bottom: 8px; }
+    .frame small { color: #94A3B8; }
+    .shot img { width: 100%; height: 168px; object-fit: contain; background: #F8FAFC; display: block; }
+    .macro { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px 4px; }
+    .macro strong { font-size: 22px; }
+    .macro small, .fiber { display: block; color: #E2E8F0; font-size: 11px; }
+    .fiber { padding: 0 12px 10px; }
+    .actions { padding: 8px 16px 12px; }
+    .btn, button { display: block; width: 100%; border: 0; border-radius: 14px; padding: 12px; font: inherit; font-weight: 700; text-align: center; }
+    .primary { background: var(--indigo); color: white; }
+    .ghost { background: white; color: #475569; border: 1px solid #CBD5E1; }
+    .indigo-soft { background: #EEF2FF; color: #4338CA; border: 1px solid #C7D2FE; }
+    .row-2 { display: flex; gap: 8px; }
+    .row-2 .btn { flex: 1; font-size: 13px; padding: 12px 6px; }
+    .note-link { margin-top: 10px; text-align: center; color: var(--muted); font-size: 14px; font-weight: 600; }
+    .tabs { margin-top: auto; height: 64px; background: white; border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(4, 1fr); align-items: end; text-align: center; font-size: 10px; font-weight: 700; color: #94A3B8; padding-bottom: 8px; }
+    .tabs b { color: var(--indigo); }
+    .fab { width: 36px; height: 36px; border-radius: 18px; background: var(--indigo); margin: -16px auto 2px; display: block; }
+    .saved { margin: 12px 16px; background: white; border: 1px solid var(--line); border-radius: 16px; padding: 12px; font-size: 13px; }
+    .pill { display: inline-block; background: #ECFDF5; color: #047857; border-radius: 8px; padding: 2px 8px; font-size: 11px; font-weight: 700; }
+    .chips { display: flex; gap: 6px; margin-top: 8px; }
+    .chip { flex: 1; border: 1px solid var(--line); border-radius: 10px; padding: 6px 4px; text-align: center; font-size: 11px; color: #475569; background: white; }
+    .chip.on { background: #EEF2FF; color: var(--indigo); border-color: #C7D2FE; font-weight: 700; }
+    .slider-label { margin: 10px 0 4px; font-size: 11px; font-weight: 700; color: var(--muted); }
+    .tip { margin-top: 10px; background: #EEF2FF; border-radius: 12px; padding: 8px; color: #3730A3; font-size: 12px; }
+    .link { margin-top: 8px; color: var(--indigo); font-weight: 700; font-size: 13px; text-align: center; }
+    .read { position: relative; height: 520px; background: #0F172A; }
+    .read img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .veil { position: absolute; inset: 0; background: rgba(15, 23, 42, 0.72); color: white; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+    .greet { margin: 8px 16px 0; color: var(--muted); font-size: 13px; }
+    .datebar { margin: 8px 16px; background: white; border: 1px solid var(--line); border-radius: 14px; display: flex; align-items: center; gap: 8px; padding: 8px; font-size: 12px; }
+    .datebar b { color: var(--indigo); }
+    .ring { margin: 8px 16px; background: white; border: 1px solid var(--line); border-radius: 18px; padding: 14px; text-align: center; }
+    .circle { width: 132px; height: 132px; margin: 0 auto 8px; border-radius: 66px; border: 10px solid #E2E8F0; border-top-color: var(--indigo); display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .circle strong { font-size: 22px; }
+    .circle span { color: var(--muted); font-size: 11px; }
+    .pills { display: flex; gap: 6px; }
+    .mp { flex: 1; background: #F8FAFC; border-radius: 10px; padding: 6px 4px; font-size: 11px; }
+    .mp b { display: block; }
+    .meal { margin: 8px 16px 12px; background: white; border: 1px solid var(--line); border-radius: 14px; display: flex; align-items: center; gap: 8px; padding: 8px; }
+    .meal img { width: 36px; height: 36px; object-fit: cover; border-radius: 8px; }
+    .meal p { margin: 0; font-size: 13px; font-weight: 700; }
+    .meal small { color: var(--muted); font-weight: 500; }
+    .meal .kcal { margin-left: auto; font-weight: 800; }
+    .more { margin: 0 16px 8px; color: var(--muted); font-size: 13px; }
+    .sheet { background: white; }
+    .sheet-bar { background: #0F172A; color: white; display: flex; align-items: center; justify-content: space-between; padding: 12px; font-weight: 700; }
+    .sheet img.hero { width: 100%; height: 180px; object-fit: contain; background: #F8FAFC; display: block; }
+    .pad { padding: 12px 14px 16px; }
+    .meta { color: var(--muted); font-size: 12px; margin: 8px 0; }
+    .cals { font-size: 22px; font-weight: 800; }
+    .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 0; }
+    .g { border-radius: 10px; padding: 6px 4px; text-align: center; font-size: 11px; }
+    .g b { display: block; font-size: 13px; }
+    .food { display: flex; justify-content: space-between; gap: 8px; border-top: 1px solid var(--line); padding: 8px 0; font-size: 12px; }
+    .food small { display: block; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header class="page">
+    <h1>After Pro, one snap</h1>
+    <p class="lead">A trial and a paid plan both look like this. There is no trial screen, and portion, oil, and glucose are open. The plate is <code>docs/preview-food-plate.jpg</code>. The live function read it as 477 kcal before oil. The app then adds the 5 g light oil, so the saved meal is 522 kcal, 33 g protein, 43 g carbs, 24 g fat, and 8 g fiber. The first-download path stays in <a href="first-run-preview.html">first-run-preview.html</a>.</p>
+  </header>
+
+  <section class="step">
+    <h2>1. Snap &amp; Log is open</h2>
+    <div class="row">
+      <figure>
+        <figcaption>Ready to snap<span>Photo Library, barcode, and a typed note are available. Nothing here opens the trial.</span></figcaption>
+        <div class="phone">
+          <div class="status"><span>9:41</span><span>5G</span></div>
+          <div class="head">
+            <div class="screen-title">Snap &amp; Log</div>
+            <div class="badge">PRO UNLIMITED</div>
+          </div>
+          <div class="frame">
+            <div class="cam"></div>
+            <strong>Tap Frame to Take Photo</strong>
+            <small>Align food plate &amp; snap instantly</small>
+          </div>
+          <div class="actions">
+            <div class="row-2">
+              <div class="btn ghost">Photo Library</div>
+              <div class="btn indigo-soft">Scan Barcode</div>
+            </div>
+            <div class="note-link">Add a note</div>
+          </div>
+          <div class="tabs"><span>Today</span><span><i class="fab"></i><b>Snap &amp; Log</b></span><span>Insights</span><span>Settings</span></div>
+        </div>
+      </figure>
+    </div>
+  </section>
+
+  <section class="step">
+    <h2>2. The photo is read</h2>
+    <div class="row">
+      <figure>
+        <figcaption>Reading the plate<span>The same photo is sent. A failed reading is not saved.</span></figcaption>
+        <div class="phone">
+          <div class="status"><span>9:41</span><span>5G</span></div>
+          <div class="read">
+            <img src="preview-food-plate.jpg" alt="Salmon grain bowl being read">
+            <div class="veil">
+              <strong>Reading your plate</strong>
+              <small>Adding up the calories</small>
+            </div>
+          </div>
+        </div>
+      </figure>
+    </div>
+  </section>
+
+  <section class="step">
+    <h2>3. The meal is saved</h2>
+    <div class="row">
+      <figure>
+        <figcaption>Snap result<span>Portion and cooking oil can be changed. There is no lock.</span></figcaption>
+        <div class="phone">
+          <div class="status"><span>9:41</span><span>5G</span></div>
+          <div class="head">
+            <div class="screen-title">Snap &amp; Log</div>
+            <div class="badge">PRO UNLIMITED</div>
+          </div>
+          <div class="shot">
+            <img src="preview-food-plate.jpg" alt="Saved salmon grain bowl">
+            <div class="macro">
+              <div><strong>522</strong><small>kcal</small></div>
+              <div>33g<small>Protein</small></div>
+              <div>43g<small>Carbs</small></div>
+              <div>24g<small>Fat</small></div>
+            </div>
+            <div class="fiber">Fiber 8g</div>
+          </div>
+          <div class="saved">
+            <div class="pill">Saved to Breakfast</div>
+            <h3 style="margin:8px 0 4px;">Salmon and Quinoa Grain Bowl</h3>
+            <p style="margin:0;color:#64748B;">522 kcal · 33g protein · 43g carbs · 24g fat</p>
+            <div class="slider-label">How it was cooked</div>
+            <div class="chips">
+              <div class="chip">Raw / Fresh<br>0g</div>
+              <div class="chip on">Light Cooked<br>+5g</div>
+              <div class="chip">Homestyle<br>+15g</div>
+            </div>
+            <div class="slider-label">Portion</div>
+            <div class="chips">
+              <div class="chip">½ Plate</div>
+              <div class="chip">¾ Plate</div>
+              <div class="chip on">Whole Plate</div>
+              <div class="chip">Extra</div>
+              <div class="chip">Seconds</div>
+            </div>
+            <div class="slider-label">Cooking oil</div>
+            <div class="chips">
+              <div class="chip">None</div>
+              <div class="chip on">Light<br>+45 kcal</div>
+              <div class="chip">Medium</div>
+              <div class="chip">Heavy</div>
+            </div>
+            <div class="tip">This balanced bowl provides a great mix of lean protein, complex carbohydrates, and fresh vegetables.</div>
+            <div class="link">View Today's Totals →</div>
+            <div class="link" style="color:#64748B;">+ Snap Another Food</div>
+          </div>
+          <div class="tabs"><span>Today</span><span><i class="fab"></i><b>Snap &amp; Log</b></span><span>Insights</span><span>Settings</span></div>
+        </div>
+      </figure>
+    </div>
+  </section>
+
+  <section class="step">
+    <h2>4. Today after that snap</h2>
+    <div class="row">
+      <figure>
+        <figcaption>Today<span>The daily target is still 2,000 until Set Goal changes it. The trial line is gone.</span></figcaption>
+        <div class="phone">
+          <div class="status"><span>9:41</span><span>5G</span></div>
+          <div class="greet">Good Morning</div>
+          <div class="head">
+            <div class="screen-title">Today's Nutrition</div>
+            <div class="badge">1d · freeze</div>
+          </div>
+          <div class="datebar"><b>‹</b> <span>Today</span> <b>›</b> <span>Water 0</span> <span>lb Log</span></div>
+          <div class="ring">
+            <div class="circle"><strong>1,478</strong><span>kcal left</span></div>
+            <div class="pills">
+              <div class="mp">Protein<b>33/140g</b></div>
+              <div class="mp">Carbs<b>43/200g</b></div>
+              <div class="mp">Fat<b>24/71g</b></div>
+              <div class="mp">Fiber<b>8g</b></div>
+            </div>
+          </div>
+          <div class="more">Staples, Quick Add, fasting</div>
+          <div class="saved" style="margin-top:0;">
+            <strong>Breakfast · 1</strong>
+            <div class="meal">
+              <img src="preview-food-plate.jpg" alt="">
+              <p>Salmon and Quinoa Grain Bowl<br><small>9:16 AM</small></p>
+              <div class="kcal">522</div>
+            </div>
+          </div>
+          <div class="tabs"><span><b>Today</b></span><span><i class="fab"></i>Snap &amp; Log</span><span>Insights</span><span>Settings</span></div>
+        </div>
+      </figure>
+      <figure>
+        <figcaption>Open the meal<span>Portion, oil, fiber, and the glucose note are on this sheet.</span></figcaption>
+        <div class="phone sheet">
+          <div class="sheet-bar"><span>✕</span><span>Salmon and Quinoa Grain Bowl</span><span>⌫</span></div>
+          <img class="hero" src="preview-food-plate.jpg" alt="Meal photo, whole plate visible">
+          <div class="pad">
+            <div class="pill">Breakfast</div>
+            <div class="meta">Dec 6, 9:16 AM</div>
+            <div class="cals">522 kcal</div>
+            <div class="meta">Total Energy · 1.0x portion</div>
+            <div class="grid">
+              <div class="g" style="background:#EEF2FF;"><b>33.0g</b>Protein</div>
+              <div class="g" style="background:#FFF7ED;"><b>43.0g</b>Carbs</div>
+              <div class="g" style="background:#FFFBEB;"><b>24.0g</b>Fat</div>
+              <div class="g" style="background:#F0FDFA;"><b>8.0g</b>Fiber</div>
+            </div>
+            <div class="slider-label">Portion Scale · Whole Plate (1.0x)</div>
+            <div class="chips">
+              <div class="chip">½</div>
+              <div class="chip">¾</div>
+              <div class="chip on">Whole</div>
+              <div class="chip">Extra</div>
+              <div class="chip">Seconds</div>
+            </div>
+            <div class="slider-label">Cooking Oil &amp; Sauces · 5g oil (45 kcal)</div>
+            <div class="chips">
+              <div class="chip">None</div>
+              <div class="chip on">Light</div>
+              <div class="chip">Medium</div>
+              <div class="chip">Heavy</div>
+            </div>
+            <div class="tip">Glucose impact is low. Energy crash risk is low.</div>
+            <div class="food"><div>Cooked salmon cubes<small>120g · Fiber 0.0g</small></div><b>250</b></div>
+            <div class="food"><div>Cooked quinoa<small>150g · Fiber 4.0g</small></div><b>180</b></div>
+            <div class="food"><div>Mixed salad greens<small>60g · Fiber 2.0g</small></div><b>15</b></div>
+            <div class="food"><div>Diced cucumber<small>80g · Fiber 1.0g</small></div><b>12</b></div>
+            <div class="food"><div>Shredded carrots<small>50g · Fiber 1.0g</small></div><b>20</b></div>
+          </div>
+        </div>
+      </figure>
+    </div>
+  </section>
+</body>
+</html>

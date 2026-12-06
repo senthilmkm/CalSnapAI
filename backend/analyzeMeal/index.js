@@ -11,9 +11,9 @@ const {
   generationConfig,
   analyzeMealPhoto,
 } = require("./analysis");
-const { canUseDailySnap, recordDailySnap, dailySnapLimit, dayKey } = require("./quota");
+const { createQuotaGate } = require("./quota");
 
-const userDailyQuotaMap = new Map();
+const quotaGate = createQuotaGate();
 
 const MEAL_ANALYSIS_SCHEMA = {
   type: Type.OBJECT,
@@ -96,6 +96,8 @@ async function analyzeMeal(req, res) {
   let cleanData = null;
   let imagePart = null;
   let outcome = null;
+  let clientUserId = "";
+  let claimedFreePhoto = false;
 
   try {
     const appSecretHeader = (req.headers["x-calsnap-app-secret"] || "").trim();
@@ -111,19 +113,9 @@ async function analyzeMeal(req, res) {
     }
 
     const body = req.body || {};
-    const clientUserId = (req.headers["x-app-user-id"] || body.user_id || "guest-anonymous").trim();
+    clientUserId = (req.headers["x-app-user-id"] || body.user_id || "guest-anonymous").trim();
     const isPro = req.headers["x-is-pro"] === "true" || body.is_pro === true;
     const now = new Date();
-    const limit = dailySnapLimit(process.env.FREE_DAILY_SNAP_LIMIT);
-
-    if (!canUseDailySnap(userDailyQuotaMap, clientUserId, isPro, now, limit)) {
-      console.warn(`[Quota Enforced] User ${clientUserId} reached daily free scan limit.`);
-      return res.status(429).json({
-        error: "QUOTA_EXCEEDED",
-        message: "Daily free scan limit reached. Please upgrade to CalSnap AI Pro for unlimited scans.",
-        server_date: dayKey(now),
-      });
-    }
 
     const imageBase64 = body.image_base64;
     if (!imageBase64 || typeof imageBase64 !== "string") {
@@ -150,6 +142,22 @@ async function analyzeMeal(req, res) {
       },
     };
 
+    if (!isPro) {
+      const decision = await quotaGate.claim(clientUserId);
+      if (decision === "used") {
+        console.warn("[Quota Enforced] Free photo analysis already used.");
+        return res.status(429).json({
+          error: "QUOTA_EXCEEDED",
+          message: "Free photo analysis already used.",
+        });
+      }
+      if (decision !== "claimed") {
+        console.error("[Quota Enforced] Free photo check unavailable.");
+        return res.status(503).json({ error: "Free photo check unavailable" });
+      }
+      claimedFreePhoto = true;
+    }
+
     const generate = analyzeMeal.generate || generateWithGemini;
     const nutritionData = await analyzeMealPhoto({
       budgetMs: ANALYSIS_BUDGET_MS,
@@ -161,7 +169,7 @@ async function analyzeMeal(req, res) {
       isImplausible: isImplausibleNutrition,
     });
 
-    recordDailySnap(userDailyQuotaMap, clientUserId, isPro, now);
+    claimedFreePhoto = false;
     outcome = {
       status: 200,
       body: {
@@ -171,6 +179,13 @@ async function analyzeMeal(req, res) {
       },
     };
   } catch (error) {
+    if (claimedFreePhoto) {
+      try {
+        await quotaGate.release(clientUserId);
+      } catch (releaseError) {
+        console.error("Free photo release failed");
+      }
+    }
     console.error("CalSnap AI Analysis Error:", error);
     outcome = {
       status: 500,
@@ -190,7 +205,7 @@ async function analyzeMeal(req, res) {
 analyzeMeal.generate = null;
 
 function resetQuotaForTests() {
-  userDailyQuotaMap.clear();
+  quotaGate.clear();
   analyzeMeal.generate = null;
   geminiFactory = defaultGeminiFactory;
 }

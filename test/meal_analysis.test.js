@@ -8,12 +8,7 @@ const {
   withDeadline,
   analyzeMealPhoto,
 } = require('../backend/analyzeMeal/analysis');
-const {
-  dayKey,
-  dailySnapLimit,
-  canUseDailySnap,
-  recordDailySnap,
-} = require('../backend/analyzeMeal/quota');
+const { createQuotaGate } = require('../backend/analyzeMeal/quota');
 const { analyzeMeal, resetQuotaForTests, setGeminiFactoryForTests, defaultGeminiFactory, analysisErrorMessage } = require('../backend/analyzeMeal/index');
 const { interpretMealResponse, SNAP_WAIT_MS } = require('../services/mealRead');
 
@@ -303,23 +298,14 @@ test('analysis retries a thrown parse and stops when time runs out', async () =>
   assert.equal(fast, 'ready');
 });
 
-test('daily snap quota is counted only after a real meal', () => {
-  const map = new Map();
-  const now = new Date('2026-11-14T01:00:00Z');
-  assert.equal(dayKey(now), '2026-11-14');
-  assert.equal(dailySnapLimit('no'), 1);
-  assert.equal(dailySnapLimit(0), 1);
-  assert.equal(dailySnapLimit('2'), 2);
-  assert.equal(canUseDailySnap(map, 'user', true, now, 1), true);
-  assert.equal(canUseDailySnap(map, 'user', false, now, 1), true);
-  recordDailySnap(map, 'user', true, now);
-  assert.equal(map.size, 0);
-  recordDailySnap(map, 'user', false, now);
-  assert.equal(canUseDailySnap(map, 'user', false, now, 1), false);
-  map.set('user:2026-11-13', 1);
-  recordDailySnap(map, 'other', false, now, 1);
-  assert.equal(map.has('user:2026-11-13'), false);
-  assert.equal(map.get('other:2026-11-14'), 1);
+test('a free photo is one per user and does not reset the next day', async () => {
+  const gate = createQuotaGate({ useFirestore: false });
+  assert.equal(await gate.claim('user'), 'claimed');
+  assert.equal(await gate.claim('user'), 'used');
+  await gate.release('user');
+  assert.equal(await gate.claim('user'), 'claimed');
+  assert.equal(await gate.claim('other'), 'claimed');
+  assert.equal(await gate.claim('user'), 'used');
 });
 
 test('analyzeMeal returns a real meal and does not spend a failed snap', async () => {
@@ -328,7 +314,7 @@ test('analyzeMeal returns a real meal and does not spend a failed snap', async (
   const previousLimit = process.env.FREE_DAILY_SNAP_LIMIT;
   process.env.APP_SECRET = 'secret';
   process.env.GEMINI_API_KEY = 'key';
-  process.env.FREE_DAILY_SNAP_LIMIT = '1';
+  process.env.FREE_DAILY_SNAP_LIMIT = '2';
   resetQuotaForTests();
 
   const options = mockRes();
@@ -393,6 +379,27 @@ test('analyzeMeal returns a real meal and does not spend a failed snap', async (
   const blocked = mockRes();
   await analyzeMeal(request(), blocked);
   assert.equal(blocked.statusCode, 429);
+
+  analyzeMeal.generate = async () => {
+    throw new Error('model down');
+  };
+  const failedFree = mockRes();
+  await analyzeMeal(request({
+    headers: { ...request().headers, 'x-app-user-id': 'user-3', 'x-is-pro': 'false' },
+  }), failedFree);
+  assert.equal(failedFree.statusCode, 500);
+
+  analyzeMeal.generate = async () => goodResponse();
+  const retried = mockRes();
+  await analyzeMeal(request({
+    headers: { ...request().headers, 'x-app-user-id': 'user-3', 'x-is-pro': 'false' },
+  }), retried);
+  assert.equal(retried.statusCode, 200);
+  const retriedAgain = mockRes();
+  await analyzeMeal(request({
+    headers: { ...request().headers, 'x-app-user-id': 'user-3', 'x-is-pro': 'false' },
+  }), retriedAgain);
+  assert.equal(retriedAgain.statusCode, 429);
 
   analyzeMeal.generate = async () => {
     throw null;
