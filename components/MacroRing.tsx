@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 
 interface MacroRingProps {
@@ -23,8 +23,9 @@ export const MacroRing: React.FC<MacroRingProps> = ({
   fatG,
   targetFatG,
 }) => {
-  const size = 220;
-  const strokeWidth = 12;
+  const { width } = useWindowDimensions();
+  const size = Math.min(156, Math.max(132, Math.round(width * 0.42)));
+  const strokeWidth = 10;
   const center = size / 2;
 
   // Ring Radii (Outer = Calories, Middle = Protein, Inner = Carbs)
@@ -137,7 +138,7 @@ export const MacroRing: React.FC<MacroRingProps> = ({
 
       {/* Clean & Spacious Inner Center Content */}
       <View style={styles.centerTextContainer}>
-        <Text style={[styles.calorieNumber, isOverGoal && { color: '#EF4444' }]}>
+        <Text style={[styles.calorieNumber, { fontSize: Math.round(size * 0.14) }, isOverGoal && { color: '#EF4444' }]}>
           {isOverGoal ? `+${diffCals}` : diffCals}
         </Text>
         <Text style={[styles.calorieLabel, isOverGoal && { color: '#EF4444', fontWeight: '800' }]}>

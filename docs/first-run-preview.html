@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CalSnap AI — first download screens</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #0F172A;
+      --muted: #64748B;
+      --line: #E2E8F0;
+      --bg: #F8FAFC;
+      --indigo: #4F46E5;
+      --card: #FFFFFF;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 16px/1.45 "Segoe UI", sans-serif;
+    }
+    header.page {
+      padding: 28px 24px 8px;
+      max-width: 1100px;
+    }
+    h1 { margin: 0 0 8px; font-size: 28px; }
+    .lead { margin: 0; max-width: 720px; color: #334155; }
+    .step {
+      padding: 8px 0 28px;
+    }
+    .step h2 {
+      margin: 0;
+      padding: 18px 24px 10px;
+      font-size: 18px;
+    }
+    .row {
+      display: flex;
+      gap: 20px;
+      align-items: flex-start;
+      overflow-x: auto;
+      padding: 0 24px 8px;
+    }
+    figure {
+      margin: 0;
+      flex: 0 0 300px;
+    }
+    figcaption {
+      margin: 0 0 8px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #3730A3;
+    }
+    figcaption span {
+      display: block;
+      margin-top: 2px;
+      font-weight: 400;
+      color: var(--muted);
+    }
+    .phone {
+      width: 300px;
+      height: 620px;
+      background: var(--bg);
+      border: 1px solid #CBD5E1;
+      border-radius: 28px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+    }
+    .phone.dark { background: #0F172A; color: white; }
+    .phone.trial, .phone.tall { height: auto; min-height: 620px; }
+    .phone.white { background: white; }
+    .status {
+      height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #0F172A;
+    }
+    .dark .status, .splash .status { color: white; }
+    .screen-title {
+      margin: 4px 16px 8px;
+      font-size: 22px;
+      font-weight: 800;
+    }
+    .clip {
+      margin: 0 12px;
+      height: 250px;
+      border-radius: 18px;
+      overflow: hidden;
+      background: #0F172A;
+    }
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .copy {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      text-align: center;
+      padding: 12px 20px;
+    }
+    .copy h3 { margin: 0; font-size: 22px; }
+    .copy p { margin: 8px 0 0; color: var(--muted); font-size: 14px; }
+    .actions { padding: 8px 16px 18px; }
+    button, .btn {
+      display: block;
+      width: 100%;
+      border: 0;
+      border-radius: 14px;
+      padding: 14px 12px;
+      font: inherit;
+      font-weight: 700;
+      text-align: center;
+    }
+    .primary { background: var(--indigo); color: white; }
+    .quiet { background: transparent; color: var(--muted); font-weight: 400; margin-top: 6px; }
+    .ghost {
+      background: white;
+      color: #475569;
+      border: 1px solid #CBD5E1;
+    }
+    .indigo-soft { background: #EEF2FF; color: #4338CA; border: 1px solid #C7D2FE; }
+    .row-2 { display: flex; gap: 8px; }
+    .row-2 .btn { flex: 1; font-size: 13px; padding: 12px 6px; }
+    .note-link {
+      margin-top: 10px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .card {
+      margin: 8px 16px;
+      background: white;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 12px;
+    }
+    .card strong { display: block; font-size: 14px; }
+    .card p { margin: 4px 0 8px; color: var(--muted); font-size: 12px; }
+    .frame {
+      margin: 8px 16px;
+      height: 220px;
+      border-radius: 20px;
+      background: #0F172A;
+      color: white;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 16px;
+    }
+    .cam {
+      width: 52px;
+      height: 52px;
+      border-radius: 26px;
+      background: var(--indigo);
+      margin-bottom: 8px;
+    }
+    .frame small { color: #94A3B8; }
+    .body-pad { padding: 8px 16px 16px; overflow: auto; }
+    .body-pad h3 { margin: 8px 0; font-size: 20px; }
+    .body-pad p, .fine { color: var(--muted); font-size: 13px; }
+    .choice {
+      border: 1.5px solid var(--line);
+      border-radius: 14px;
+      padding: 12px;
+      margin-top: 8px;
+      font-weight: 650;
+    }
+    .choice.on { border-color: var(--indigo); background: #EEF2FF; color: var(--indigo); }
+    .tabs {
+      margin-top: auto;
+      height: 64px;
+      background: white;
+      border-top: 1px solid var(--line);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      align-items: end;
+      text-align: center;
+      font-size: 10px;
+      font-weight: 700;
+      color: #94A3B8;
+      padding-bottom: 8px;
+    }
+    .tabs b { color: var(--indigo); }
+    .fab {
+      width: 36px;
+      height: 36px;
+      border-radius: 18px;
+      background: var(--indigo);
+      margin: -16px auto 2px;
+    }
+    .splash {
+      background: #4F46E5;
+      color: white;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+    .mark {
+      width: 72px;
+      height: 72px;
+      border-radius: 18px;
+      background: white;
+      color: var(--indigo);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      margin-bottom: 12px;
+    }
+    .alert {
+      margin: auto 16px;
+      background: white;
+      border-radius: 16px;
+      padding: 16px;
+      text-align: center;
+    }
+    .alert h3 { margin: 0 0 8px; font-size: 17px; }
+    .alert p { margin: 0 0 12px; color: #334155; font-size: 13px; }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 16px 0;
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .allow {
+      background: var(--indigo);
+      color: white;
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    ul.clean { margin: 8px 0; padding-left: 18px; font-size: 13px; }
+    .saved {
+      margin: 12px 16px;
+      background: white;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 12px;
+      font-size: 13px;
+    }
+    .plate {
+      width: 100%;
+      height: 168px;
+      object-fit: cover;
+      display: block;
+      background: #E2E8F0;
+    }
+    .plate-full {
+      width: 100%;
+      height: auto;
+      max-height: none;
+      object-fit: contain;
+      display: block;
+      background: #F8FAFC;
+    }
+    .trial {
+      position: relative;
+      background: white;
+    }
+    .back {
+      position: absolute;
+      top: 36px;
+      left: 12px;
+      z-index: 2;
+      width: 32px;
+      height: 32px;
+      border-radius: 16px;
+      background: white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.15);
+    }
+    .trial-copy { padding: 12px 14px 16px; }
+    .trial-copy h3 { margin: 8px 0 4px; font-size: 20px; text-align: center; }
+    .trial-copy .fine { text-align: center; margin: 0 0 8px; }
+    .plan {
+      border: 1.5px solid #E2E8F0;
+      border-radius: 14px;
+      padding: 10px 12px;
+      margin-top: 8px;
+    }
+    .plan.on { border-color: #0F172A; background: #F8FAFC; }
+    .badge-dark {
+      display: inline-block;
+      background: #0F172A;
+      color: white;
+      border-radius: 8px;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .plan b { display: block; margin-top: 4px; }
+    .plan span { color: #334155; font-size: 13px; font-weight: 400; }
+    .legal { text-align: center; color: var(--indigo); font-size: 12px; margin-top: 8px; }
+    .shot {
+      margin: 0 16px;
+      border-radius: 20px;
+      overflow: hidden;
+      border: 1px solid #334155;
+      background: #0F172A;
+    }
+    .shot img { height: 210px; }
+    .macro {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 12px 10px;
+      color: white;
+    }
+    .macro strong { font-size: 22px; }
+    .macro small { display: block; color: #E2E8F0; font-size: 11px; }
+    .read-overlay {
+      position: relative;
+      flex: 1;
+    }
+    .read-overlay img { height: 100%; min-height: 520px; }
+    .read-overlay .veil {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.72);
+      color: white;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+    .pill {
+      display: inline-block;
+      background: #ECFDF5;
+      color: #047857;
+      border-radius: 8px;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <header class="page">
+    <h1>What a new download sees</h1>
+    <p class="lead">Each row is one step. The screen on the left is the path they are on. The screen beside it is the other choice at that same step. The plate on the first screen is the 5-second clip.</p>
+  </header>
+
+  <section class="step">
+    <h2>1. The app opens</h2>
+    <div class="row">
+      <figure>
+        <figcaption>Splash<span>Shown while the saved log is read. It closes by itself.</span></figcaption>
+        <div class="phone splash">
+          <div class="mark">AI</div>
+          <div>CalSnap AI</div>
+        </div>
+      </figure>
+    </div>
+  </section>
+
+  <section class="step">
+    <h2>2. First screen</h2>
+    <div class="row">
+      <figure>
+        <figcaption>Snap your first meal<span>Leaves this screen and opens the camera path.</span></figcaption>
+        <div class="phone white">
+          <div class="status"><span>9:41</span><span>5G</span></div>
+          <div class="clip">
+            <video controls autoplay muted loop playsinline poster="../assets/video/onboarding-snap-poster.jpg">
+              <source src="../assets/video/onboarding-snap.mp4" type="video/mp4">
+            </video>
+          </div>
+          <div class="copy">
+            <h3>Snap a meal. See the calories.</h3>
+            <p>One photo of your plate, and the calories appear.</p>
+          </div>
+          <div class="actions">
+            <div class="btn primary">Snap your first meal</div>
+            <div class="btn quiet">Not now</div>
+          </div>
+        </div>
+      </figure>
+      <figure>
+        <figcaption>Not now<span>Opens Today. The calorie target stays 2,000 until they set one.</span></figcaption>
+        <div class="phone">
+          <div class="status"><span>9:41</span><span>5G</span></div>
+          <div class="screen-title">Today's Nutrition</div>
+          <div class="card">
+            <strong>Set your calorie target</strong>
+            <p>Calculate your tailored calorie target and projected goal date in 30 seconds.</p>
+            <div class="btn primary">Set Goal</div>
+          </div>
+          <div class="card">
+            <strong>2,000 kcal</strong>
+            <p>The ring is empty until a meal is logged. Water and weight are on this page.</p>
+          </div>
+          <div class="tabs"><span>Today</span><span><i class="fab"></i><b>Snap &amp; Log</b></span><span>Insights</span><span>Settings</span></div>
+        </div>
+      </figure>
+    </div>
+  </section>
+
+  <section class="step">
+    <h2>3. Before the first photo</h2>
+    <div class="row">
+      <figure>
+        <figcaption>Allow<span>Then the iPhone asks for the camera.</span></figcaption>
+        <div class="phone">
+          <div class="status"><span>9:41</span><span>5G</span></div>
+          <div class="topbar"><span>Data Privacy</span><span class="allow">Allow</span></div>
+          <div class="body-pad">
+            <h3>AI Data Sharing Disclosure</h3>
+            <p>Before analyzing your meals, please review and grant permission for how your data is processed.</p>
+            <ul class="clean">
+              <li>Food photos from the camera or Photo Library</li>
+              <li>A typed note, only before a camera or library photo</li>
+              <li>Sent to Google Gemini to estimate the meal</li>
+            </ul>
+            <div class="btn primary">Allow &amp; Continue to AI Analysis</div>
+            <div class="btn quiet">Decline (Disable AI Analysis)</div>
+          </div>
+        </div>
+      </figure>
+      <figure>
+        <figcaption>Decline or close<span>No photo is taken. They can allow it later in Settings.</span></figcaption>
+        <div class="phone" style="background:#CBD5E1; justify-content:center;">
+          <div class="alert">
+            <h3>AI Analysis Disabled</h3>
+            <p>Food recognition requires sending images to Google Gemini AI for calculation. You can grant permission anytime in Settings or when scanning a meal.</p>
+            <div class="btn primary">OK</div>
+          </div>
+        </div>
+      </figure>
+    </div>
+  </section>
+
+  <section class="step">
+    <h2>4. iPhone camera permission</h2>
+    <div class="row">
+      <figure>
+        <figcaption>Allow<span>The camera opens.</span></figcaption>
+        <div class="phone white" style="justify-content:center; background:#E2E8F0;">
+          <div class="alert">
+            <h3>CalSnap AI Would Like to Access the Camera</h3>
+            <p>CalSnap AI needs camera access to identify food items and estimate calories instantly.</p>
+            <div class="btn primary">Allow</div>
+            <div class="btn ghost" style="margin-top:8px;">Don't Allow</div>
+          </div>
+        </div>
+      </figure>
+      <figure>
+        <figcaption>Don't Allow<span>They stay on Snap &amp; Log. No photo is taken.</span></figcaption>
+        <div class="phone" style="background:#CBD5E1; justify-content:center;">
+          <div class="alert">
+            <h3>Permission Required</h3>
+            <p>Camera permission is required to take food photos.</p>
+            <div class="btn primary">OK</div>
+          </div>
+        </div>
+      </figure>
+    </div>
+  </section>
+
+  <section class="step">
+    <h2>5. Snap &amp; Log, if they leave the camera</h2>
+    <div class="row">
+      <figure>
+        <figcaption>Tap the frame<span>Opens the camera again. This is the free food photo.</span></figcaption>
+        <div class="phone">
+          <div class="status"><span>9:41</span><span>5G</span></div>
+          <div class="screen-title">Snap &amp; Log</div>
+          <div class="frame">
+            <div class="cam"></div>
+            <strong>Tap Frame to Take Photo</strong>
+            <small>Align food plate &amp; snap instantly</small>
+          </div>
+          <div class="actions">
+            <div class="row-2">
+              <div class="btn ghost">Photo Library</div>
+              <div class="btn indigo-soft">Scan Barcode</div>
+            </div>
+            <div class="note-link">Add a note</div>
+          </div>
+          <div class="tabs"><span>Today</span><span><i class="fab"></i><b>Snap &amp; Log</b></span><span>Insights</span><span>Settings</span></div>
+        </div>
+      </figure>
+      <figure>
+        <figcaption>Photo Library<span>Same free photo, same AI permission. A note typed first is sent with it.</span></figcaption>
+        <div class="phone white" style="justify-content:center; background:#E2E8F0;">
+          <div class="alert">
+            <h3>Photos</h3>
+            <p>The iPhone Photos library opens. Recents and albums are listed. A picture that lives only in Files is not in this list.</p>
+            <div class="btn primary">Choose a photo</div>
+          </div>
+        </div>
+      </figure>
+      <figure>
+        <figcaption>Scan Barcode<span>Does not use the free photo. The trial opens, and nothing is saved.</span></figcaption>
+        <div class="phone white">
+          <div class="status"><span>9:41</span><span>5G</span></div>
+          <div class="body-pad">
+            <p class="pill">Back</p>
+            <h3>Start your 7-day free trial to continue</h3>
+            <p>You pay nothing today. Cancel anytime.</p>
+            <div class="choice on">7 DAYS FREE<br>$29.99 billed annually</div>
+            <div class="choice">Monthly<br>$9.99/mo · 7 days free</div>
+            <div class="btn primary" style="margin-top:12px;">Start 7-Day Free Trial</div>
+            <p class="fine">Nothing due today</p>
+            <div class="legal">Terms · Privacy · Restore</div>
+          </div>
+        </div>
+      </figure>
+      <figure>
+        <figcaption>Add a note<span>Typed text only. It goes with the next camera or library photo. A barcode does not use it.</span></figcaption>
+        <div class="phone white" style="justify-content:center;">
+          <div class="alert">
+            <h3>Add a note</h3>
+            <p>Use this before a camera photo or a Photo Library photo. A barcode scan does not use it. For example: cooked in olive oil, or half the plate.</p>
+            <div class="btn ghost">1 tbsp ghee, ate half...</div>
+            <div class="btn primary" style="margin-top:8px;">Save note</div>
+          </div>
+        </div>
+      </figure>
+    </div>
+  </section>
+
+  <section class="step">
+    <h2>6. The photo is read</h2>
+    <div class="row">
+      <figure>
+        <figcaption>The plate is read<span>The meal is saved. This uses the one free photo.</span></figcaption>
+        <div class="phone dark">
+          <div class="status"><span>9:41</span><span>5G</span></div>
+          <div class="read-overlay">
+            <img class="plate" src="preview-food-plate.jpg" alt="Salmon grain bowl on a plate">
+            <div class="veil">
+              <strong>Reading your plate</strong>
+              <small>Adding up the calories</small>
+            </div>
+          </div>
+        </div>
+      </figure>
+      <figure>
+        <figcaption>The photo cannot be read<span>The free photo is not used. They can try again.</span></figcaption>
+        <div class="phone" style="background:#CBD5E1; justify-content:center;">
+          <div class="alert">
+            <h3>Couldn't read that photo</h3>
+            <p>Try again.</p>
+            <div class="btn primary">OK</div>
+          </div>
+        </div>
+      </figure>
+    </div>
+  </section>
+
+  <section class="step">
+    <h2>7. After the free photo is saved</h2>
+    <div class="row">
+      <figure>
+        <figcaption>Trial<span>Shown once, with that photo. Yearly is selected.</span></figcaption>
+        <div class="phone white trial">
+          <div class="back" aria-hidden="true">‹</div>
+          <div style="height:52px"></div>
+          <img class="plate-full" src="preview-food-plate.jpg" alt="Saved food photo of a salmon grain bowl">
+          <div class="trial-copy">
+            <h3>Start your 7-day free trial to continue</h3>
+            <p class="fine">You pay nothing today. Cancel anytime.</p>
+            <div class="plan on">
+              <span class="badge-dark">7 DAYS FREE</span>
+              <b>Start for free and save 75%</b>
+              <span>$29.99 billed annually</span><br>
+              <span>$2.50/mo</span>
+            </div>
+            <div class="plan">
+              <b>Monthly</b>
+              <span>$9.99/mo</span><br>
+              <span>7 days free</span>
+            </div>
+            <div class="btn primary" style="margin-top:12px;">Start 7-Day Free Trial<br><span style="font-weight:400;font-size:12px;">Nothing due today</span></div>
+            <p class="fine">7 days free, then $29.99 per year. Cancel anytime.</p>
+            <div class="legal">Terms · Privacy · Restore</div>
+          </div>
+        </div>
+      </figure>
+      <figure>
+        <figcaption>Back<span>The saved meal stays on Snap &amp; Log. Photo Library and Scan Barcode are hidden.</span></figcaption>
+        <div class="phone tall">
+          <div class="status"><span>9:41</span><span>5G</span></div>
+          <div class="screen-title">Snap &amp; Log</div>
+          <div class="shot">
+            <img class="plate-full" src="preview-food-plate.jpg" alt="Saved salmon grain bowl">
+            <div class="macro">
+              <div><strong>540</strong><small>kcal</small></div>
+              <div>32g<small>Protein</small></div>
+              <div>48g<small>Carbs</small></div>
+              <div>18g<small>Fat</small></div>
+            </div>
+          </div>
+          <div class="saved">
+            <div class="pill">Saved to Lunch</div>
+            <h3 style="margin:8px 0 4px;">Salmon grain bowl</h3>
+            <p>540 kcal · 32g protein · 48g carbs · 18g fat</p>
+          </div>
+          <div class="tabs"><span>Today</span><span><i class="fab"></i><b>Snap &amp; Log</b></span><span>Insights</span><span>Settings</span></div>
+        </div>
+      </figure>
+    </div>
+  </section>
+
+  <section class="step">
+    <h2>8. Set Goal, from Today</h2>
+    <div class="row">
+      <figure>
+        <figcaption>Set Goal<span>Six questions. Continue moves ahead. This does not open by itself.</span></figcaption>
+        <div class="phone white">
+          <div class="topbar"><span></span><span>Skip</span></div>
+          <div class="body-pad">
+            <h3>What is your goal?</h3>
+            <div class="choice">Lose Weight</div>
+            <div class="choice">Maintain</div>
+            <div class="choice">Build Muscle</div>
+            <p class="fine">Then sex, age, height, weight, and activity. The last button is Done.</p>
+            <div class="btn primary">Continue</div>
+          </div>
+        </div>
+      </figure>
+      <figure>
+        <figcaption>Skip<span>Leaves at any question. Today stays open. The trial does not open.</span></figcaption>
+        <div class="phone">
+          <div class="status"><span>9:41</span><span>5G</span></div>
+          <div class="screen-title">Today's Nutrition</div>
+          <div class="card">
+            <strong>Set your calorie target</strong>
+            <p>The card remains until the six questions are finished. The daily target stays 2,000.</p>
+            <div class="btn primary">Set Goal</div>
+          </div>
+          <div class="tabs"><span>Today</span><span><i class="fab"></i><b>Snap &amp; Log</b></span><span>Insights</span><span>Settings</span></div>
+        </div>
+      </figure>
+    </div>
+  </section>
+
+  <section class="step">
+    <h2>9. After the trial starts</h2>
+    <div class="row">
+      <figure>
+        <figcaption>They are in the app<span>The goal questions do not open by themselves.</span></figcaption>
+        <div class="phone">
+          <div class="status"><span>9:41</span><span>5G</span></div>
+          <div class="screen-title">Today's Nutrition</div>
+          <div class="card">
+            <strong>Personalize Your Finish Line</strong>
+            <p>Shown only if they have not finished Set Goal. Tapping it opens those questions.</p>
+            <div class="btn primary">Set Goal</div>
+          </div>
+          <div class="card">
+            <strong>PRO UNLIMITED</strong>
+            <p>Camera, Photo Library, barcode, and Quick Add can log food.</p>
+          </div>
+          <div class="tabs"><span>Today</span><span><i class="fab"></i><b>Snap &amp; Log</b></span><span>Insights</span><span>Settings</span></div>
+        </div>
+      </figure>
+      <figure>
+        <figcaption>They close the trial later<span>Back on the trial screen returns to the saved meal. The next food log shows the trial again.</span></figcaption>
+        <div class="phone">
+          <div class="status"><span>9:41</span><span>5G</span></div>
+          <div class="screen-title">Snap &amp; Log</div>
+          <div class="frame">
+            <div class="cam"></div>
+            <strong>Tap Frame to Take Photo</strong>
+            <small>The next photo opens the trial and is not saved</small>
+          </div>
+          <div class="actions">
+            <div class="row-2">
+              <div class="btn ghost">Photo Library</div>
+              <div class="btn indigo-soft">Scan Barcode</div>
+            </div>
+            <div class="note-link">Add a note</div>
+          </div>
+          <div class="tabs"><span>Today</span><span><i class="fab"></i><b>Snap &amp; Log</b></span><span>Insights</span><span>Settings</span></div>
+        </div>
+      </figure>
+    </div>
+  </section>
+</body>
+</html>

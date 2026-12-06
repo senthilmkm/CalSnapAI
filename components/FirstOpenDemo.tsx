@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, Image, Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Animated, Image, Modal, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const PLATE = require('../assets/video/onboarding-snap-poster.jpg');
 
@@ -11,6 +12,8 @@ interface FirstOpenDemoProps {
 
 export function FirstOpenDemo({ visible, onSnap, onNotNow }: FirstOpenDemoProps) {
   const reveal = useRef(new Animated.Value(0)).current;
+  const { height } = useWindowDimensions();
+  const photoHeight = Math.round(Math.min(420, Math.max(210, height * 0.42)));
 
   useEffect(() => {
     if (!visible) {
@@ -27,8 +30,8 @@ export function FirstOpenDemo({ visible, onSnap, onNotNow }: FirstOpenDemoProps)
 
   return (
     <Modal visible={visible} animationType="slide" transparent={false} onRequestClose={onNotNow}>
-      <View style={styles.screen}>
-        <View style={styles.photoWrap}>
+      <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
+        <View style={[styles.photoWrap, { height: photoHeight }]}>
           <Image source={PLATE} style={styles.photo} resizeMode="cover" />
           <Animated.View
             style={[
@@ -50,22 +53,26 @@ export function FirstOpenDemo({ visible, onSnap, onNotNow }: FirstOpenDemoProps)
             <Text style={styles.kcalUnit}>kcal</Text>
             <Text style={styles.macroLine}>
               <Text style={{ color: '#047857' }}>Protein 34g</Text>
-              {'  '}
+              {'   '}
               <Text style={{ color: '#B45309' }}>Carbs 48g</Text>
-              {'  '}
+              {'   '}
               <Text style={{ color: '#6D28D9' }}>Fat 16g</Text>
             </Text>
           </Animated.View>
         </View>
-        <Text style={styles.title}>Snap a meal. See the calories.</Text>
-        <Text style={styles.body}>One photo of your plate, and the calories appear.</Text>
-        <TouchableOpacity style={styles.snapBtn} onPress={onSnap} activeOpacity={0.85}>
-          <Text style={styles.snapText}>Snap your first meal</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.notNowBtn} onPress={onNotNow} activeOpacity={0.7}>
-          <Text style={styles.notNowText}>Not now</Text>
-        </TouchableOpacity>
-      </View>
+        <View style={styles.copy}>
+          <Text style={styles.title}>Snap a meal. See the calories.</Text>
+          <Text style={styles.body}>One photo of your plate, and the calories appear.</Text>
+        </View>
+        <View style={styles.actions}>
+          <TouchableOpacity style={styles.snapBtn} onPress={onSnap} activeOpacity={0.85}>
+            <Text style={styles.snapText}>Snap your first meal</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.notNowBtn} onPress={onNotNow} activeOpacity={0.7}>
+            <Text style={styles.notNowText}>Not now</Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
     </Modal>
   );
 }
@@ -76,7 +83,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
   },
   photoWrap: {
-    height: 420,
     backgroundColor: '#F8FAFC',
   },
   photo: {
@@ -110,13 +116,17 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     marginTop: 8,
+    textAlign: 'center',
+  },
+  copy: {
+    flex: 1,
+    justifyContent: 'center',
   },
   title: {
     fontSize: 28,
     fontWeight: '800',
     color: '#0F172A',
     textAlign: 'center',
-    marginTop: 22,
     paddingHorizontal: 24,
   },
   body: {
@@ -127,9 +137,11 @@ const styles = StyleSheet.create({
     marginTop: 8,
     paddingHorizontal: 28,
   },
+  actions: {
+    paddingTop: 8,
+  },
   snapBtn: {
     marginHorizontal: 20,
-    marginTop: 22,
     backgroundColor: '#4F46E5',
     borderRadius: 16,
     paddingVertical: 16,

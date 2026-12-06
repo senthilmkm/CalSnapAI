@@ -13,6 +13,7 @@ import {
   TouchableWithoutFeedback,
   Keyboard,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X, Check, Zap, PlusCircle } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useAppStore } from '../services/storage';
@@ -32,11 +33,13 @@ const PRESET_CHIPS = [
 ];
 
 export function QuickAddModal({ visible, onClose, onMealLogged, onRequirePaywall }: QuickAddModalProps) {
+  const insets = useSafeAreaInsets();
   const [dishName, setDishName] = useState<string>('');
   const [caloriesInput, setCaloriesInput] = useState<string>('');
   const [proteinInput, setProteinInput] = useState<string>('');
   const [carbsInput, setCarbsInput] = useState<string>('');
   const [fatInput, setFatInput] = useState<string>('');
+  const [fiberInput, setFiberInput] = useState<string>('');
 
   const addMeal = useAppStore((state) => state.addMeal);
   const savingRef = useRef(false);
@@ -73,6 +76,7 @@ export function QuickAddModal({ visible, onClose, onMealLogged, onRequirePaywall
     const p = Math.max(0, parseFloat(proteinInput) || 0);
     const c = Math.max(0, parseFloat(carbsInput) || 0);
     const f = Math.max(0, parseFloat(fatInput) || 0);
+    const fiber = Math.max(0, parseFloat(fiberInput) || 0);
 
     const mealData: Omit<MealRecord, 'id' | 'timestamp'> = {
       dish_name: name,
@@ -86,6 +90,7 @@ export function QuickAddModal({ visible, onClose, onMealLogged, onRequirePaywall
           protein_g: p,
           carbs_g: c,
           fat_g: f,
+          fiber_g: fiber,
         },
       ],
       estimated_oil_g: 0,
@@ -94,6 +99,7 @@ export function QuickAddModal({ visible, onClose, onMealLogged, onRequirePaywall
       total_protein_g: p,
       total_carbs_g: c,
       total_fat_g: f,
+      total_fiber_g: fiber,
       glucose_impact_score: p >= 15 ? 'LOW' : 'MEDIUM',
       energy_crash_risk: p >= 15 ? 'VERY_LOW' : 'LOW',
       ai_tip: 'Quick calorie entry saved successfully.',
@@ -108,6 +114,7 @@ export function QuickAddModal({ visible, onClose, onMealLogged, onRequirePaywall
     setProteinInput('');
     setCarbsInput('');
     setFatInput('');
+    setFiberInput('');
     savingRef.current = false;
     onClose();
   };
@@ -120,7 +127,7 @@ export function QuickAddModal({ visible, onClose, onMealLogged, onRequirePaywall
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
             style={{ width: '100%' }}
           >
-            <View style={styles.modalContent}>
+            <View style={[styles.modalContent, { paddingBottom: 20 + insets.bottom }]}>
               {/* Header */}
               <View style={styles.header}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -177,7 +184,7 @@ export function QuickAddModal({ visible, onClose, onMealLogged, onRequirePaywall
                 </View>
 
                 {/* Macros Row */}
-                <Text style={styles.sectionLabel}>Macronutrients (Optional)</Text>
+                <Text style={styles.sectionLabel}>Optional</Text>
                 <View style={styles.macroRow}>
                   <View style={styles.macroCol}>
                     <Text style={[styles.macroLabel, { color: '#10B981' }]}>Protein (g)</Text>
@@ -214,6 +221,17 @@ export function QuickAddModal({ visible, onClose, onMealLogged, onRequirePaywall
                       onChangeText={setFatInput}
                     />
                   </View>
+                </View>
+                <View style={styles.fiberField}>
+                  <Text style={[styles.macroLabel, { color: '#0F766E' }]}>Fiber (g)</Text>
+                  <TextInput
+                    style={styles.macroInput}
+                    placeholder="0"
+                    placeholderTextColor="#CBD5E1"
+                    keyboardType="number-pad"
+                    value={fiberInput}
+                    onChangeText={setFiberInput}
+                  />
                 </View>
               </ScrollView>
 
@@ -332,6 +350,9 @@ const styles = StyleSheet.create({
   macroRow: {
     flexDirection: 'row',
     gap: 10,
+    marginBottom: 12,
+  },
+  fiberField: {
     marginBottom: 20,
   },
   macroCol: {

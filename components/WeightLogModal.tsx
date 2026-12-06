@@ -22,16 +22,9 @@ interface WeightLogModalProps {
 }
 
 export function WeightLogModal({ visible, onClose }: WeightLogModalProps) {
-  const userUnit = useAppStore((state) => state.goals.weight_unit || 'lbs');
-  const [unit, setUnit] = useState<'kg' | 'lbs'>(userUnit);
+  const unit = useAppStore((state) => state.goals.weight_unit || 'lbs');
   const [weightInput, setWeightInput] = useState<string>('');
   const [noteInput, setNoteInput] = useState<string>('');
-
-  React.useEffect(() => {
-    if (visible) {
-      setUnit(userUnit);
-    }
-  }, [visible, userUnit]);
 
   const addWeightEntry = useAppStore((state) => state.addWeightEntry);
 
@@ -76,23 +69,7 @@ export function WeightLogModal({ visible, onClose }: WeightLogModalProps) {
                 </View>
               </View>
 
-              {/* Unit Switcher */}
-              <View style={styles.unitContainer}>
-                <TouchableOpacity
-                  style={[styles.unitBtn, unit === 'kg' && styles.unitBtnActive]}
-                  onPress={() => setUnit('kg')}
-                >
-                  <Text style={[styles.unitText, unit === 'kg' && styles.unitTextActive]}>Kilograms (kg)</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={[styles.unitBtn, unit === 'lbs' && styles.unitBtnActive]}
-                  onPress={() => setUnit('lbs')}
-                >
-                  <Text style={[styles.unitText, unit === 'lbs' && styles.unitTextActive]}>Pounds (lbs)</Text>
-                </TouchableOpacity>
-              </View>
-
+              <Text style={styles.fieldLabel}>{unit === 'kg' ? 'Weight (kg)' : 'Weight (lbs)'}</Text>
               {/* Weight Input Box */}
               <View style={styles.inputBox}>
                 <TextInput

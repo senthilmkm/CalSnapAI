@@ -30,8 +30,9 @@ const MEAL_ANALYSIS_SCHEMA = {
           protein_g: { type: Type.NUMBER },
           carbs_g: { type: Type.NUMBER },
           fat_g: { type: Type.NUMBER },
+          fiber_g: { type: Type.NUMBER },
         },
-        required: ["name", "weight_g", "calories", "protein_g", "carbs_g", "fat_g"],
+        required: ["name", "weight_g", "calories", "protein_g", "carbs_g", "fat_g", "fiber_g"],
       },
     },
     estimated_oil_g: { type: Type.NUMBER },
@@ -39,11 +40,12 @@ const MEAL_ANALYSIS_SCHEMA = {
     total_protein_g: { type: Type.NUMBER },
     total_carbs_g: { type: Type.NUMBER },
     total_fat_g: { type: Type.NUMBER },
+    total_fiber_g: { type: Type.NUMBER },
     glucose_impact_score: { type: Type.STRING },
     energy_crash_risk: { type: Type.STRING },
     ai_tip: { type: Type.STRING },
   },
-  required: ["dish_name", "items", "total_calories", "total_protein_g", "total_carbs_g", "total_fat_g"],
+  required: ["dish_name", "items", "total_calories", "total_protein_g", "total_carbs_g", "total_fat_g", "total_fiber_g"],
 };
 
 function sanitizeVoice(value) {

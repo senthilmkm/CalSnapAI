@@ -11,9 +11,12 @@ import {
   TextInput,
   KeyboardAvoidingView,
   Platform,
+  ScrollView,
+  useWindowDimensions,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CameraView, useCameraPermissions, BarcodeScanningResult } from 'expo-camera';
-import { Barcode, X, RefreshCw, Check, Sparkles, ShieldCheck, Globe, Zap, Flashlight, AlertCircle } from 'lucide-react-native';
+import { Barcode, X, RefreshCw, Check, ShieldCheck, Globe, Flashlight, AlertCircle } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { fetchProductByBarcode } from '../services/barcode';
 import { useAppStore } from '../services/storage';
@@ -27,12 +30,19 @@ interface BarcodeScannerModalProps {
 }
 
 export function BarcodeScannerModal({ visible, onClose, onMealLogged }: BarcodeScannerModalProps) {
+  const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
+  const reticleWidth = Math.min(280, Math.max(200, windowWidth - 80));
+  const reticleHeight = Math.round(reticleWidth * 0.7);
   const [permission, requestPermission] = useCameraPermissions();
   const [scanned, setScanned] = useState(false);
   const [loading, setLoading] = useState(false);
   const [torchEnabled, setTorchEnabled] = useState(false);
   const [scannedProduct, setScannedProduct] = useState<BarcodeProduct | null>(null);
   const [customCalorieInput, setCustomCalorieInput] = useState<string>('');
+  const [proteinInput, setProteinInput] = useState('');
+  const [carbsInput, setCarbsInput] = useState('');
+  const [fatInput, setFatInput] = useState('');
   const [paywallVisible, setPaywallVisible] = useState<boolean>(false);
   const [paywallReason, setPaywallReason] = useState<'second_meal' | 'upgrade' | 'trial_required'>('trial_required');
 
@@ -61,7 +71,10 @@ export function BarcodeScannerModal({ visible, onClose, onMealLogged }: BarcodeS
     try {
       const product = await fetchProductByBarcode(result.data);
       setScannedProduct(product);
-      setCustomCalorieInput(String(product.calories));
+      setCustomCalorieInput(product.calories == null ? '' : String(product.calories));
+      setProteinInput(product.protein_g == null ? '' : String(product.protein_g));
+      setCarbsInput(product.carbs_g == null ? '' : String(product.carbs_g));
+      setFatInput(product.fat_g == null ? '' : String(product.fat_g));
     } catch (err) {
       Alert.alert('Scan Failed', 'Could not retrieve product info. Please try again.');
       setScanned(false);
@@ -70,8 +83,21 @@ export function BarcodeScannerModal({ visible, onClose, onMealLogged }: BarcodeS
     }
   };
 
+  const gramsFromField = (known: number | null, typed: string) => {
+    if (typeof known === 'number' && Number.isFinite(known)) return Math.max(0, Math.round(known));
+    const parsed = parseInt(typed, 10);
+    if (!Number.isFinite(parsed) || parsed < 0) return 0;
+    return parsed;
+  };
+
   const handleLogProduct = () => {
     if (!scannedProduct) return;
+    const calorieText = customCalorieInput.trim();
+    const activeCals = parseInt(calorieText, 10);
+    if (!calorieText || !Number.isFinite(activeCals) || activeCals < 0) {
+      Alert.alert('Enter calories', 'Type the calories from the package before saving this food.');
+      return;
+    }
     const gate = useAppStore.getState().consumeFreeMealLog();
     if (!gate.allowed) {
       if (gate.reason !== 'pending') {
@@ -84,10 +110,14 @@ export function BarcodeScannerModal({ visible, onClose, onMealLogged }: BarcodeS
 
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
-    const activeCals = Math.max(0, parseInt(customCalorieInput, 10) || scannedProduct.calories);
+    const proteinG = gramsFromField(scannedProduct.protein_g, proteinInput);
+    const carbsG = gramsFromField(scannedProduct.carbs_g, carbsInput);
+    const fatG = gramsFromField(scannedProduct.fat_g, fatInput);
 
     const mealData: Omit<MealRecord, 'id' | 'timestamp'> = {
-      dish_name: scannedProduct.product_name,
+      dish_name: scannedProduct.is_fallback
+        ? `Barcode ${scannedProduct.barcode}`
+        : scannedProduct.product_name,
       meal_type: 'Snack',
       source: 'barcode',
       items: [
@@ -96,22 +126,24 @@ export function BarcodeScannerModal({ visible, onClose, onMealLogged }: BarcodeS
           name: scannedProduct.product_name,
           weight_g: 100,
           calories: activeCals,
-          protein_g: scannedProduct.protein_g,
-          carbs_g: scannedProduct.carbs_g,
-          fat_g: scannedProduct.fat_g,
+          protein_g: proteinG,
+          carbs_g: carbsG,
+          fat_g: fatG,
+          fiber_g: Number(scannedProduct.fiber_g) || 0,
         },
       ],
       estimated_oil_g: 0,
       portion_multiplier: 1.0,
       total_calories: activeCals,
-      total_protein_g: scannedProduct.protein_g,
-      total_carbs_g: scannedProduct.carbs_g,
-      total_fat_g: scannedProduct.fat_g,
-      glucose_impact_score: scannedProduct.protein_g >= 12 ? 'LOW' : 'MEDIUM',
-      energy_crash_risk: scannedProduct.protein_g >= 12 ? 'VERY_LOW' : 'LOW',
+      total_protein_g: proteinG,
+      total_carbs_g: carbsG,
+      total_fat_g: fatG,
+      total_fiber_g: Number(scannedProduct.fiber_g) || 0,
+      glucose_impact_score: proteinG >= 12 ? 'LOW' : 'MEDIUM',
+      energy_crash_risk: proteinG >= 12 ? 'VERY_LOW' : 'LOW',
       ai_tip: scannedProduct.is_fallback
-        ? `Logged via Smart Fallback for ${scannedProduct.brand}. Complete nutritional profile.`
-        : `Verified product from OpenFoodFacts database (${scannedProduct.brand}).`,
+        ? 'Calories typed after this package was not found.'
+        : `Package found (${scannedProduct.brand || 'unknown brand'}).`,
       image_uri: scannedProduct.image_url,
     };
 
@@ -136,10 +168,10 @@ export function BarcodeScannerModal({ visible, onClose, onMealLogged }: BarcodeS
     <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
       <View style={styles.container}>
         {/* Top Header */}
-        <View style={styles.header}>
+        <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
           <View style={styles.headerTitleRow}>
             <Barcode size={22} color="#FFFFFF" />
-            <Text style={styles.headerTitle}>Native Barcode Scanner</Text>
+            <Text style={styles.headerTitle}>Scan a package</Text>
           </View>
 
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -164,12 +196,13 @@ export function BarcodeScannerModal({ visible, onClose, onMealLogged }: BarcodeS
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
             style={{ flex: 1 }}
           >
+            <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 24 + insets.bottom }} keyboardShouldPersistTaps="handled">
             <View style={styles.resultContainer}>
             <View style={styles.productBadgeRow}>
               {scannedProduct.is_fallback ? (
                 <View style={styles.fallbackBadge}>
-                  <Zap size={14} color="#D97706" />
-                  <Text style={styles.fallbackBadgeText}>Smart Offline Fallback</Text>
+                  <AlertCircle size={14} color="#D97706" />
+                  <Text style={styles.fallbackBadgeText}>Package not found</Text>
                 </View>
               ) : (
                 <View style={styles.openFoodBadge}>
@@ -180,7 +213,7 @@ export function BarcodeScannerModal({ visible, onClose, onMealLogged }: BarcodeS
 
               <TouchableOpacity style={styles.rescanBtn} onPress={handleReset}>
                 <RefreshCw size={14} color="#6366F1" />
-                <Text style={styles.rescanText}>Scan Next</Text>
+                <Text style={styles.rescanText}>Scan again</Text>
               </TouchableOpacity>
             </View>
 
@@ -195,18 +228,20 @@ export function BarcodeScannerModal({ visible, onClose, onMealLogged }: BarcodeS
               )}
 
               <View style={{ flex: 1 }}>
-                <Text style={styles.brandText}>{scannedProduct.brand}</Text>
+                {!!scannedProduct.brand && <Text style={styles.brandText}>{scannedProduct.brand}</Text>}
                 <Text style={styles.productTitle}>{scannedProduct.product_name}</Text>
                 <Text style={styles.servingText}>Serving: {scannedProduct.serving_size}</Text>
                 <Text style={styles.barcodeText}>UPC/EAN: {scannedProduct.barcode}</Text>
               </View>
             </View>
 
-            {scannedProduct.is_incomplete && (
+            {(scannedProduct.is_fallback || scannedProduct.is_incomplete) && (
               <View style={styles.incompleteCallout}>
                 <AlertCircle size={15} color="#D97706" />
                 <Text style={styles.incompleteText}>
-                  Nutritional data incomplete. Tap calorie number below to adjust:
+                  {scannedProduct.is_fallback
+                    ? 'This package was not found. Enter the calories, or scan again. Leave protein, carbs, or fat blank to save them as 0 g.'
+                    : 'Some numbers are not on this package. Enter the calories. Leave protein, carbs, or fat blank to save them as 0 g.'}
                 </Text>
               </View>
             )}
@@ -219,6 +254,8 @@ export function BarcodeScannerModal({ visible, onClose, onMealLogged }: BarcodeS
                   value={customCalorieInput}
                   onChangeText={setCustomCalorieInput}
                   keyboardType="number-pad"
+                  placeholder="Calories"
+                  placeholderTextColor="#94A3B8"
                   selectTextOnFocus
                   maxLength={5}
                 />
@@ -230,31 +267,45 @@ export function BarcodeScannerModal({ visible, onClose, onMealLogged }: BarcodeS
                 <View style={styles.macroCol}>
                   <View style={[styles.dot, { backgroundColor: '#10B981' }]} />
                   <Text style={styles.macroLabel}>Protein</Text>
-                  <Text style={styles.macroVal}>{scannedProduct.protein_g}g</Text>
+                  {scannedProduct.protein_g == null ? (
+                    <TextInput style={styles.macroGramInput} value={proteinInput} onChangeText={setProteinInput} keyboardType="number-pad" placeholder="0" placeholderTextColor="#94A3B8" maxLength={4} />
+                  ) : (
+                    <Text style={styles.macroVal}>{scannedProduct.protein_g}g</Text>
+                  )}
                 </View>
 
                 <View style={styles.macroCol}>
                   <View style={[styles.dot, { backgroundColor: '#F59E0B' }]} />
                   <Text style={styles.macroLabel}>Carbs</Text>
-                  <Text style={styles.macroVal}>{scannedProduct.carbs_g}g</Text>
+                  {scannedProduct.carbs_g == null ? (
+                    <TextInput style={styles.macroGramInput} value={carbsInput} onChangeText={setCarbsInput} keyboardType="number-pad" placeholder="0" placeholderTextColor="#94A3B8" maxLength={4} />
+                  ) : (
+                    <Text style={styles.macroVal}>{scannedProduct.carbs_g}g</Text>
+                  )}
                 </View>
 
                 <View style={styles.macroCol}>
                   <View style={[styles.dot, { backgroundColor: '#EF4444' }]} />
                   <Text style={styles.macroLabel}>Fat</Text>
-                  <Text style={styles.macroVal}>{scannedProduct.fat_g}g</Text>
+                  {scannedProduct.fat_g == null ? (
+                    <TextInput style={styles.macroGramInput} value={fatInput} onChangeText={setFatInput} keyboardType="number-pad" placeholder="0" placeholderTextColor="#94A3B8" maxLength={4} />
+                  ) : (
+                    <Text style={styles.macroVal}>{scannedProduct.fat_g}g</Text>
+                  )}
                 </View>
               </View>
+              <Text style={styles.fiberLine}>Fiber {Number(scannedProduct.fiber_g) || 0}g</Text>
             </View>
 
             {/* Action Buttons */}
             <View style={styles.actionFooter}>
               <TouchableOpacity style={styles.logBtn} onPress={handleLogProduct} activeOpacity={0.85}>
                 <Check size={20} color="#FFFFFF" style={{ marginRight: 6 }} />
-                <Text style={styles.logBtnText}>Log to Daily Journal</Text>
+                <Text style={styles.logBtnText}>Add to Today</Text>
               </TouchableOpacity>
             </View>
-          </View>
+            </View>
+            </ScrollView>
         </KeyboardAvoidingView>
         ) : (
           /* Live Camera Viewfinder */
@@ -286,7 +337,7 @@ export function BarcodeScannerModal({ visible, onClose, onMealLogged }: BarcodeS
               >
                 {/* Viewfinder Target Reticle Overlay */}
                 <View style={styles.overlay}>
-                  <View style={styles.reticleFrame}>
+                  <View style={[styles.reticleFrame, { width: reticleWidth, height: reticleHeight }]}>
                     <View style={[styles.corner, styles.topLeft]} />
                     <View style={[styles.corner, styles.topRight]} />
                     <View style={[styles.corner, styles.bottomLeft]} />
@@ -328,7 +379,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingTop: 54,
     paddingHorizontal: 20,
     paddingBottom: 16,
     backgroundColor: '#0F172A',
@@ -454,6 +504,8 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     marginTop: 24,
+    marginHorizontal: 20,
+    textAlign: 'center',
     backgroundColor: 'rgba(0,0,0,0.6)',
     paddingHorizontal: 16,
     paddingVertical: 8,
@@ -477,19 +529,20 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   resultContainer: {
-    flex: 1,
     backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     padding: 24,
-    justifyContent: 'space-between',
   },
   productBadgeRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
   },
   openFoodBadge: {
+    flexShrink: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
@@ -499,11 +552,13 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   openFoodBadgeText: {
+    flexShrink: 1,
     fontSize: 12,
     fontWeight: '800',
     color: '#0369A1',
   },
   fallbackBadge: {
+    flexShrink: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
@@ -601,6 +656,20 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
   },
+  macroGramInput: {
+    marginTop: 4,
+    minWidth: 52,
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#0F172A',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 8,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    textAlign: 'center',
+  },
   macroCalInput: {
     fontSize: 24,
     fontWeight: '900',
@@ -644,6 +713,13 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     borderTopWidth: 1,
     borderColor: '#E2E8F0',
+  },
+  fiberLine: {
+    marginTop: 12,
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0F766E',
+    textAlign: 'center',
   },
   macroCol: {
     alignItems: 'center',

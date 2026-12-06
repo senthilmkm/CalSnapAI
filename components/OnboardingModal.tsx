@@ -9,10 +9,15 @@ import {
   Platform,
   KeyboardAvoidingView,
   Keyboard,
+  Image,
+  ScrollView,
+  useWindowDimensions,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useAppStore } from '../services/storage';
+import { macroGramsForCalories } from '../services/goalMath';
 
 interface OnboardingModalProps {
   visible: boolean;
@@ -25,7 +30,11 @@ type Sex = 'Male' | 'Female';
 type WeightGoal = 'Lose Weight' | 'Maintain' | 'Build Muscle';
 type Activity = 'Sedentary' | 'Light' | 'Moderate' | 'Very Active';
 
-const STEP_COUNT = 6;
+const GOAL_SAMPLE: Record<WeightGoal, number> = {
+  'Lose Weight': require('../assets/onboarding/goal-sample-lose.jpg'),
+  'Build Muscle': require('../assets/onboarding/goal-sample-build.jpg'),
+  Maintain: require('../assets/onboarding/goal-sample-maintain.jpg'),
+};
 
 export function OnboardingModal({ visible, onClose }: OnboardingModalProps) {
   const completeOnboarding = useAppStore((state) => state.completeOnboarding);
@@ -34,8 +43,13 @@ export function OnboardingModal({ visible, onClose }: OnboardingModalProps) {
   const setProfile = useAppStore((state) => state.setProfile);
   const goals = useAppStore((state) => state.goals);
   const profile = useAppStore((state) => state.profile);
+  const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const frameWidth = Math.min(width, 560);
+  const sampleHeight = Math.round(Math.min(240, Math.max(132, height * 0.22)));
 
   const editingSavedGoal = profile.has_completed_onboarding;
+  const flow: Step[] = editingSavedGoal ? [1, 5] : [1, 2, 3, 4, 5, 6];
   const [step, setStep] = useState<Step>(1);
   const [sex, setSex] = useState<Sex | null>(editingSavedGoal ? 'Male' : null);
   const [age, setAge] = useState(editingSavedGoal ? '28' : '');
@@ -76,12 +90,6 @@ export function OnboardingModal({ visible, onClose }: OnboardingModalProps) {
     setTargetWeightInput(weightForUnit(targetKg, unit, targetKg));
   }, [visible]);
 
-  const convertWeightInput = (val: string, toUnit: 'lbs' | 'kg') => {
-    const num = parseFloat(val);
-    if (isNaN(num) || num <= 0) return toUnit === 'lbs' ? '165' : '75';
-    return toUnit === 'lbs' ? String(Math.round(num * 2.20462)) : String(Math.round((num / 2.20462) * 10) / 10);
-  };
-
   const computeRoadmap = () => {
     const ageVal = Math.max(13, Math.min(100, parseInt(age, 10) || 28));
     const ftVal = Math.max(3, Math.min(7, parseInt(heightFeet, 10) || 5));
@@ -115,9 +123,7 @@ export function OnboardingModal({ visible, onClose }: OnboardingModalProps) {
       currentKg,
       targetLbs: Math.round(targetLbs * 10) / 10,
       targetCalories,
-      proteinG: Math.round((targetCalories * 0.28) / 4),
-      carbsG: Math.round((targetCalories * 0.4) / 4),
-      fatG: Math.round((targetCalories * 0.29) / 9),
+      ...macroGramsForCalories(targetCalories),
       projectedDateStr,
     };
   };
@@ -177,11 +183,13 @@ export function OnboardingModal({ visible, onClose }: OnboardingModalProps) {
     }
     setValidationError(null);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    if (step < STEP_COUNT) {
-      setStep((step + 1) as Step);
+    const flowIndex = Math.max(0, flow.indexOf(step));
+    if (flowIndex < flow.length - 1) {
+      setStep(flow[flowIndex + 1]);
       return;
     }
-    if (!weightGoal || !sex || !activity) return;
+    if (!weightGoal) return;
+    if (!profile.has_completed_onboarding && (!sex || !activity)) return;
     if (profile.has_completed_onboarding) {
       const curr = parseFloat(currentWeightInput);
       const targ = parseFloat(targetWeightInput);
@@ -242,14 +250,15 @@ export function OnboardingModal({ visible, onClose }: OnboardingModalProps) {
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent={false} onRequestClose={step === 1 ? handleSkip : () => setStep((step - 1) as Step)}>
+    <Modal visible={visible} animationType="slide" transparent={false} onRequestClose={flow.indexOf(step) <= 0 ? handleSkip : () => setStep(flow[Math.max(0, flow.indexOf(step) - 1)])}>
       <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={styles.topBar}>
-          {step > 1 ? (
+        <View style={[styles.column, { width: frameWidth }]}>
+        <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
+          {flow.indexOf(step) > 0 ? (
             <TouchableOpacity
               onPress={() => {
                 setValidationError(null);
-                setStep((step - 1) as Step);
+                setStep(flow[flow.indexOf(step) - 1]);
               }}
               style={styles.iconBtn}
               accessibilityLabel="Back"
@@ -260,8 +269,8 @@ export function OnboardingModal({ visible, onClose }: OnboardingModalProps) {
             <View style={styles.iconBtn} />
           )}
           <View style={styles.dots}>
-            {Array.from({ length: STEP_COUNT }, (_, index) => (
-              <View key={index} style={[styles.dot, step > index && styles.dotOn]} />
+            {flow.map((flowStep, index) => (
+              <View key={flowStep} style={[styles.dot, flow.indexOf(step) >= index && styles.dotOn]} />
             ))}
           </View>
           <TouchableOpacity onPress={handleSkip} style={styles.skipBtn} accessibilityLabel="Skip">
@@ -269,8 +278,28 @@ export function OnboardingModal({ visible, onClose }: OnboardingModalProps) {
           </TouchableOpacity>
         </View>
 
-        <View style={styles.body}>
+        <ScrollView
+          style={styles.body}
+          contentContainerStyle={styles.bodyContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
           <Text style={styles.title}>{titles[step]}</Text>
+          {editingSavedGoal ? (
+            <Text style={styles.editNote}>Your daily calorie target stays as it is.</Text>
+          ) : null}
+
+          {step === 1 && weightGoal ? (
+            <View style={styles.sampleWrap}>
+              <Image
+                source={GOAL_SAMPLE[weightGoal]}
+                style={{ width: '100%', height: sampleHeight, borderRadius: 16 }}
+                resizeMode="cover"
+                accessibilityLabel="Sample"
+              />
+              <Text style={styles.sampleLabel}>Sample</Text>
+            </View>
+          ) : null}
 
           {step === 1 && (
             <View style={styles.choiceList}>
@@ -316,25 +345,9 @@ export function OnboardingModal({ visible, onClose }: OnboardingModalProps) {
 
           {step === 5 && (
             <View>
-              <View style={styles.unitRow}>
-                {(['lbs', 'kg'] as const).map((unit) => (
-                  <TouchableOpacity
-                    key={unit}
-                    style={[styles.unitChip, weightUnit === unit && styles.choiceOn]}
-                    onPress={() => {
-                      if (weightUnit === unit) return;
-                      setCurrentWeightInput(convertWeightInput(currentWeightInput, unit));
-                      setTargetWeightInput(convertWeightInput(targetWeightInput, unit));
-                      setWeightUnit(unit);
-                    }}
-                  >
-                    <Text style={[styles.choiceText, weightUnit === unit && styles.choiceTextOn]}>{unit}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-              <Text style={styles.label}>Current</Text>
+              <Text style={styles.label}>Current ({weightUnit})</Text>
               <TextInput style={styles.input} value={currentWeightInput} onChangeText={setCurrentWeightInput} keyboardType="decimal-pad" maxLength={5} />
-              <Text style={styles.label}>Goal</Text>
+              <Text style={styles.label}>Goal ({weightUnit})</Text>
               <TextInput style={styles.input} value={targetWeightInput} onChangeText={setTargetWeightInput} keyboardType="decimal-pad" maxLength={5} />
             </View>
           )}
@@ -356,17 +369,18 @@ export function OnboardingModal({ visible, onClose }: OnboardingModalProps) {
           )}
 
           {validationError ? <Text style={styles.error}>{validationError}</Text> : null}
-        </View>
+        </ScrollView>
 
         <TouchableOpacity
-          style={[styles.continueBtn, validateStep() !== null && styles.continueBtnOff]}
+          style={[styles.continueBtn, { marginBottom: Math.max(insets.bottom, 12) }, validateStep() !== null && styles.continueBtnOff]}
           onPress={handleContinue}
           disabled={validateStep() !== null}
           activeOpacity={0.85}
         >
-          <Text style={styles.continueText}>{step === STEP_COUNT ? 'Done' : 'Continue'}</Text>
+          <Text style={styles.continueText}>{flow.indexOf(step) === flow.length - 1 ? 'Done' : 'Continue'}</Text>
           <ChevronRight size={18} color="#FFFFFF" />
         </TouchableOpacity>
+        </View>
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -376,13 +390,32 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+  },
+  column: {
+    flex: 1,
+    maxWidth: 560,
+  },
+  sampleWrap: {
+    marginBottom: 16,
+  },
+  sampleLabel: {
+    marginTop: 8,
+    fontSize: 13,
+    fontWeight: '400',
+    color: '#64748B',
+  },
+  editNote: {
+    marginTop: -8,
+    marginBottom: 16,
+    fontSize: 14,
+    color: '#64748B',
   },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingTop: Platform.OS === 'ios' ? 58 : 24,
     paddingBottom: 12,
   },
   iconBtn: {
@@ -416,8 +449,11 @@ const styles = StyleSheet.create({
   },
   body: {
     flex: 1,
+  },
+  bodyContent: {
     paddingHorizontal: 24,
     paddingTop: 28,
+    paddingBottom: 12,
   },
   title: {
     fontSize: 28,
@@ -505,7 +541,7 @@ const styles = StyleSheet.create({
   },
   continueBtn: {
     marginHorizontal: 20,
-    marginBottom: Platform.OS === 'ios' ? 28 : 18,
+    marginBottom: 12,
     backgroundColor: '#4F46E5',
     borderRadius: 16,
     paddingVertical: 16,

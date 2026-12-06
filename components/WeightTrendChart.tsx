@@ -19,24 +19,24 @@ import * as Haptics from 'expo-haptics';
 import { useAppStore } from '../services/storage';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const CHART_WIDTH = SCREEN_WIDTH - 80;
+const DEFAULT_CHART_WIDTH = Math.max(220, SCREEN_WIDTH - 80);
 const CHART_HEIGHT = 180;
 const PADDING = 25;
 
 export function WeightTrendChart() {
+  const [chartWidth, setChartWidth] = useState(DEFAULT_CHART_WIDTH);
+  const CHART_WIDTH = Math.max(220, chartWidth);
   const [modalVisible, setModalVisible] = useState(false);
   const [inputWeight, setInputWeight] = useState('');
   const [inputNote, setInputNote] = useState('');
 
   const goals = useAppStore((state) => state.goals);
-  const setWeightUnit = useAppStore((state) => state.setWeightUnit);
   const weightEntries = useAppStore((state) => state.weight_entries);
   const addWeightEntry = useAppStore((state) => state.addWeightEntry);
   const deleteWeightEntry = useAppStore((state) => state.deleteWeightEntry);
   const getWeightStats = useAppStore((state) => state.getWeightStats);
 
   const unit = goals.weight_unit || 'lbs';
-  const setUnit = (newUnit: 'lbs' | 'kg') => setWeightUnit(newUnit);
 
   const stats = getWeightStats();
 
@@ -124,27 +124,11 @@ export function WeightTrendChart() {
           </View>
           <View>
             <Text style={styles.cardTitle}>Weight Progress & Trend</Text>
-            <Text style={styles.cardSub}>Track body weight over time</Text>
+            <Text style={styles.cardSub}>{unit === 'kg' ? 'Kilograms' : 'Pounds'}</Text>
           </View>
         </View>
 
-        {/* Unit Toggle & Add Btn */}
         <View style={styles.headerActions}>
-          <View style={styles.unitToggleContainer}>
-            <TouchableOpacity
-              style={[styles.unitBtn, unit === 'lbs' && styles.unitBtnActive]}
-              onPress={() => setUnit('lbs')}
-            >
-              <Text style={[styles.unitBtnText, unit === 'lbs' && styles.unitBtnTextActive]}>lbs</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.unitBtn, unit === 'kg' && styles.unitBtnActive]}
-              onPress={() => setUnit('kg')}
-            >
-              <Text style={[styles.unitBtnText, unit === 'kg' && styles.unitBtnTextActive]}>kg</Text>
-            </TouchableOpacity>
-          </View>
-
           <TouchableOpacity style={styles.addBtn} onPress={handleOpenAddModal} activeOpacity={0.8}>
             <Plus size={16} color="#FFFFFF" />
           </TouchableOpacity>
@@ -174,14 +158,14 @@ export function WeightTrendChart() {
               <View style={styles.greenBadge}>
                 <TrendingDown size={14} color="#065F46" />
                 <Text style={styles.greenBadgeText}>
-                  {stats.netChange} {unit}
+                  {unit === 'kg' ? Math.round((stats.netChange / 2.20462) * 10) / 10 : stats.netChange} {unit}
                 </Text>
               </View>
             ) : (
               <View style={styles.blueBadge}>
                 <TrendingUp size={14} color="#1E40AF" />
                 <Text style={styles.blueBadgeText}>
-                  +{stats.netChange} {unit}
+                  +{unit === 'kg' ? Math.round((stats.netChange / 2.20462) * 10) / 10 : stats.netChange} {unit}
                 </Text>
               </View>
             )}
@@ -190,7 +174,13 @@ export function WeightTrendChart() {
       </View>
 
       {/* SVG Chart Container */}
-      <View style={styles.chartContainer}>
+      <View
+        style={styles.chartContainer}
+        onLayout={(event) => {
+          const next = Math.floor(event.nativeEvent.layout.width);
+          if (next > 0 && next !== chartWidth) setChartWidth(next);
+        }}
+      >
         {points.length > 0 ? (
           <Svg width={CHART_WIDTH} height={CHART_HEIGHT}>
             <Defs>

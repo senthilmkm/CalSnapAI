@@ -66,6 +66,7 @@ function normalizeAndRepairNutrition(rawParsed) {
     const protein = Math.max(0, Number(parseNum(macros.protein_g ?? macros.protein, 0).toFixed(1)));
     const carbs = Math.max(0, Number(parseNum(macros.carbs_g ?? macros.carbohydrates ?? macros.carbs, 0).toFixed(1)));
     const fat = Math.max(0, Number(parseNum(macros.fat_g ?? macros.fat ?? macros.total_fat, 0).toFixed(1)));
+    const fiber = Math.max(0, Number(parseNum(macros.fiber_g ?? macros.fiber ?? it.fiber_g, 0).toFixed(1)));
     const macroCals = Math.round(protein * 4 + carbs * 4 + fat * 9);
 
     let calories = Math.max(0, Math.round(parseNum(calVal, 0)));
@@ -81,6 +82,7 @@ function normalizeAndRepairNutrition(rawParsed) {
       protein_g: protein,
       carbs_g: carbs,
       fat_g: fat,
+      fiber_g: fiber,
     };
   });
 
@@ -88,11 +90,13 @@ function normalizeAndRepairNutrition(rawParsed) {
   const sumProtein = parsedItems.reduce((acc, it) => acc + it.protein_g, 0);
   const sumCarbs = parsedItems.reduce((acc, it) => acc + it.carbs_g, 0);
   const sumFat = parsedItems.reduce((acc, it) => acc + it.fat_g, 0);
+  const sumFiber = parsedItems.reduce((acc, it) => acc + (Number(it.fiber_g) || 0), 0);
 
   const rawTotalCals = Math.max(0, Math.round(parseNum(rawParsed.total_calories ?? rawParsed.calories, 0)));
   const rawTotalProtein = Math.max(0, parseNum(rawParsed.total_protein_g ?? rawParsed.protein_g, 0));
   const rawTotalCarbs = Math.max(0, parseNum(rawParsed.total_carbs_g ?? rawParsed.carbs_g, 0));
   const rawTotalFat = Math.max(0, parseNum(rawParsed.total_fat_g ?? rawParsed.fat_g, 0));
+  const rawTotalFiber = Math.max(0, parseNum(rawParsed.total_fiber_g ?? rawParsed.fiber_g, 0));
   const rawMacroCals = Math.round(rawTotalProtein * 4 + rawTotalCarbs * 4 + rawTotalFat * 9);
   const bestRawTotalCals = rawTotalCals > 0 ? rawTotalCals : rawMacroCals;
 
@@ -105,6 +109,7 @@ function normalizeAndRepairNutrition(rawParsed) {
   let finalProtein = itemsAreUsable ? sumProtein : rawTotalProtein > 0 ? rawTotalProtein : sumProtein;
   let finalCarbs = itemsAreUsable ? sumCarbs : rawTotalCarbs > 0 ? rawTotalCarbs : sumCarbs;
   let finalFat = itemsAreUsable ? sumFat : rawTotalFat > 0 ? rawTotalFat : sumFat;
+  const finalFiber = itemsAreUsable ? sumFiber : rawTotalFiber > 0 ? rawTotalFiber : sumFiber;
 
   const totalMacroCals = finalProtein * 4 + finalCarbs * 4 + finalFat * 9;
   if (finalCals <= 0 && totalMacroCals > 0) {
@@ -137,6 +142,7 @@ function normalizeAndRepairNutrition(rawParsed) {
         protein_g: Number(finalProtein.toFixed(1)),
         carbs_g: Number(finalCarbs.toFixed(1)),
         fat_g: Number(finalFat.toFixed(1)),
+        fiber_g: Number(finalFiber.toFixed(1)),
       };
     } else {
       parsedItems = [
@@ -148,6 +154,7 @@ function normalizeAndRepairNutrition(rawParsed) {
           protein_g: Number(finalProtein.toFixed(1)),
           carbs_g: Number(finalCarbs.toFixed(1)),
           fat_g: Number(finalFat.toFixed(1)),
+          fiber_g: Number(finalFiber.toFixed(1)),
         },
       ];
     }
@@ -159,6 +166,7 @@ function normalizeAndRepairNutrition(rawParsed) {
     total_protein_g: Number(finalProtein.toFixed(1)),
     total_carbs_g: Number(finalCarbs.toFixed(1)),
     total_fat_g: Number(finalFat.toFixed(1)),
+    total_fiber_g: Number(finalFiber.toFixed(1)),
     estimated_oil_g: Math.max(0, parseNum(rawParsed.estimated_oil_g, 0)),
     items: parsedItems,
     glucose_impact_score: String(rawParsed.glucose_impact_score || "LOW"),

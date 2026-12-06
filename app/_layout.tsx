@@ -41,13 +41,10 @@ export default function RootLayout() {
         Purchases.addCustomerInfoUpdateListener((info) => {
           if (!info || !info.entitlements || !info.entitlements.active) return;
           const proEntitlement = info.entitlements.active['pro_access'];
-          const isPro = typeof proEntitlement !== 'undefined';
-          let tier: 'annual' | 'monthly' | 'free' = 'free';
-          if (isPro && proEntitlement) {
-            const prodId = (proEntitlement.productIdentifier || '').toLowerCase();
-            tier = prodId.includes('yearly') || prodId.includes('annual') ? 'annual' : 'monthly';
-          }
-          setProfile({ is_pro_subscriber: isPro, subscription_tier: tier });
+          if (!proEntitlement) return;
+          const prodId = (proEntitlement.productIdentifier || '').toLowerCase();
+          const tier = prodId.includes('yearly') || prodId.includes('annual') ? 'annual' : 'monthly';
+          setProfile({ is_pro_subscriber: true, subscription_tier: tier });
         });
       } catch (e) {
         console.warn('RevenueCat SDK Initialization Warning:', e);

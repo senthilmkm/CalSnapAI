@@ -11,9 +11,11 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Calculator, Check, X, ShieldAlert, Sparkles, ChevronRight, RefreshCw } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useAppStore } from '../services/storage';
+import { macroGramsForCalories } from '../services/goalMath';
 
 interface MacroCalculatorModalProps {
   visible: boolean;
@@ -21,6 +23,7 @@ interface MacroCalculatorModalProps {
 }
 
 export function MacroCalculatorModal({ visible, onClose }: MacroCalculatorModalProps) {
+  const insets = useSafeAreaInsets();
   const goals = useAppStore((state) => state.goals);
   const profile = useAppStore((state) => state.profile);
   const updateGoals = useAppStore((state) => state.updateGoals);
@@ -30,29 +33,32 @@ export function MacroCalculatorModal({ visible, onClose }: MacroCalculatorModalP
   const [age, setAge] = useState('30');
   const [heightFeet, setHeightFeet] = useState('5');
   const [heightInches, setHeightInches] = useState('10');
-  const [weightLbs, setWeightLbs] = useState('165');
+  const weightUnit = goals.weight_unit || 'lbs';
+  const [weightInput, setWeightInput] = useState(weightUnit === 'kg' ? '75' : '165');
   const [activity, setActivity] = useState<'Sedentary' | 'Light' | 'Moderate' | 'Very Active'>('Light');
   const [weightGoal, setWeightGoal] = useState<'Lose Weight' | 'Maintain' | 'Build Muscle'>('Lose Weight');
 
   const [step, setStep] = useState<1 | 2>(1); // 1 = Form Inputs, 2 = Results
 
   React.useEffect(() => {
-    if (profile.current_weight_kg) {
-      setWeightLbs(String(Math.round(profile.current_weight_kg * 2.20462)));
-    }
-  }, [profile.current_weight_kg, visible]);
+    if (!profile.current_weight_kg) return;
+    const shown = weightUnit === 'kg'
+      ? Math.round(profile.current_weight_kg * 10) / 10
+      : Math.round(profile.current_weight_kg * 2.20462);
+    setWeightInput(String(shown));
+  }, [profile.current_weight_kg, visible, weightUnit]);
 
   // Clinical Calculations (Mifflin-St Jeor)
   const calculateMacros = () => {
     const ageVal = parseInt(age, 10) || 30;
     const ftVal = parseInt(heightFeet, 10) || 5;
     const inVal = parseInt(heightInches, 10) || 10;
-    const wtLbsVal = parseFloat(weightLbs) || 165;
+    const enteredWeight = parseFloat(weightInput) || (weightUnit === 'kg' ? 75 : 165);
 
-    // Convert height to cm and weight to kg
+    // Convert height to cm. Mifflin-St Jeor uses kilograms inside the formula.
     const totalInches = ftVal * 12 + inVal;
     const heightCm = totalInches * 2.54;
-    const weightKg = wtLbsVal / 2.20462;
+    const weightKg = weightUnit === 'kg' ? enteredWeight : enteredWeight / 2.20462;
 
     // 1. Base Metabolic Rate (BMR) - Mifflin-St Jeor
     let bmr = 10 * weightKg + 6.25 * heightCm - 5 * ageVal;
@@ -75,10 +81,7 @@ export function MacroCalculatorModal({ visible, onClose }: MacroCalculatorModalP
     // Ensure safe calorie lower floor
     targetCalories = Math.max(1200, Math.round(targetCalories));
 
-    // 4. Clinical Macro Ratio: 28% Protein, 40% Carbs, 29% Fat
-    const proteinG = Math.round((targetCalories * 0.28) / 4);
-    const carbsG = Math.round((targetCalories * 0.4) / 4);
-    const fatG = Math.round((targetCalories * 0.29) / 9);
+    const { proteinG, carbsG, fatG } = macroGramsForCalories(targetCalories);
 
     return {
       bmr: Math.round(bmr),
@@ -115,7 +118,7 @@ export function MacroCalculatorModal({ visible, onClose }: MacroCalculatorModalP
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.modalOverlay}
       >
-        <View style={styles.modalCard}>
+        <View style={[styles.modalCard, { paddingBottom: 24 + insets.bottom }]}>
           {/* Header */}
           <View style={styles.modalHeader}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -132,7 +135,7 @@ export function MacroCalculatorModal({ visible, onClose }: MacroCalculatorModalP
             <ShieldAlert size={16} color="#0EA5E9" style={{ marginTop: 2 }} />
             <Text style={styles.disclaimerText}>
               <Text style={{ fontWeight: '800' }}>Educational Guidance Only: </Text>
-              Estimates daily calorie targets using standard clinical energy balance formulas (Mifflin-St Jeor). Not medical advice.
+              This estimates a daily calorie target from your age, size, and activity. It is not medical advice.
             </Text>
           </View>
 
@@ -140,7 +143,7 @@ export function MacroCalculatorModal({ visible, onClose }: MacroCalculatorModalP
             {step === 1 ? (
               <View>
                 {/* Sex Selection */}
-                <Text style={styles.inputLabel}>Biological Sex</Text>
+                <Text style={styles.inputLabel}>Sex</Text>
                 <View style={styles.toggleRow}>
                   {(['Male', 'Female'] as const).map((s) => (
                     <TouchableOpacity
@@ -166,12 +169,12 @@ export function MacroCalculatorModal({ visible, onClose }: MacroCalculatorModalP
                   </View>
 
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.inputLabel}>Weight (lbs)</Text>
+                    <Text style={styles.inputLabel}>{weightUnit === 'kg' ? 'Weight (kg)' : 'Weight (lbs)'}</Text>
                     <TextInput
                       style={styles.input}
-                      keyboardType="numeric"
-                      value={weightLbs}
-                      onChangeText={setWeightLbs}
+                      keyboardType="decimal-pad"
+                      value={weightInput}
+                      onChangeText={setWeightInput}
                     />
                   </View>
                 </View>
@@ -243,10 +246,10 @@ export function MacroCalculatorModal({ visible, onClose }: MacroCalculatorModalP
                   <Text style={styles.resultsBigVal}>{results.targetCalories} <Text style={{ fontSize: 18 }}>kcal/day</Text></Text>
                   <Text style={styles.resultsSub}>
                     {weightGoal === 'Lose Weight'
-                      ? '20% Caloric Deficit for steady fat loss'
+                      ? 'A lower daily target for losing weight'
                       : weightGoal === 'Build Muscle'
-                      ? '15% Caloric Surplus for lean muscle gain'
-                      : 'Maintenance TDEE to hold current weight'}
+                      ? 'A higher daily target for building muscle'
+                      : 'A steady target to hold your weight'}
                   </Text>
                 </View>
 
@@ -262,18 +265,18 @@ export function MacroCalculatorModal({ visible, onClose }: MacroCalculatorModalP
                   </View>
                   <View style={[styles.macroPill, { backgroundColor: '#FFF7ED' }]}>
                     <Text style={[styles.macroVal, { color: '#F97316' }]}>{results.fatG}g</Text>
-                    <Text style={styles.macroLbl}>Fat (29%)</Text>
+                    <Text style={styles.macroLbl}>Fat</Text>
                   </View>
                 </View>
 
                 {/* Energy Math Details */}
                 <View style={styles.detailsBox}>
                   <View style={styles.detailRow}>
-                    <Text style={styles.detailLabel}>Base Metabolic Rate (BMR):</Text>
+                    <Text style={styles.detailLabel}>Calories at rest:</Text>
                     <Text style={styles.detailVal}>{results.bmr} kcal/day</Text>
                   </View>
                   <View style={styles.detailRow}>
-                    <Text style={styles.detailLabel}>Total Energy Expenditure (TDEE):</Text>
+                    <Text style={styles.detailLabel}>Calories with activity:</Text>
                     <Text style={styles.detailVal}>{results.tdee} kcal/day</Text>
                   </View>
                 </View>

@@ -246,7 +246,7 @@ export default function SettingsScreen() {
 
   const handleClearPhotoCache = () => {
     clearPhotoCache();
-    Alert.alert('Cache Cleared', 'Photo cache cleared to free up storage space.');
+    Alert.alert('Photos removed', 'Saved meal photos were removed to free space. Your meals and calories stay.');
   };
 
   const handleShowAccountBenefits = () => {
@@ -254,7 +254,7 @@ export default function SettingsScreen() {
     Alert.alert(
       '💡 Benefits of Signing In',
       '• 🍏 Account Identity: Link your verified Apple ID email to your CalSnap profile.\n\n' +
-      '• 🔥 Streak & Profile Binding: Securely bind your daily streak count and macro preferences to your account.\n\n' +
+      '• 🔥 Streak and goals: Keep your streak and calorie goals with your account.\n\n' +
       '• 👑 CalSnap Pro License: Restore and access your Pro subscription seamlessly across Apple devices.'
     );
   };
@@ -607,7 +607,7 @@ export default function SettingsScreen() {
             </View>
 
             <View style={styles.settingRow}>
-              <View>
+              <View style={{ flex: 1, paddingRight: 10 }}>
                 <Text style={styles.rowLabel}>🔥 Streak Saver Alert</Text>
                 <Text style={styles.rowSub}>Notifies at 8:00 PM if no dinner logged</Text>
               </View>
@@ -759,7 +759,7 @@ const styles = StyleSheet.create({
   contentContainer: {
     padding: 20,
     paddingTop: 12,
-    paddingBottom: 100,
+    paddingBottom: 140,
   },
   screenTitle: {
     fontSize: 26,
@@ -787,6 +787,8 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   sectionTitle: {
+    flex: 1,
+    flexShrink: 1,
     fontSize: 16,
     fontWeight: '800',
     color: '#0F172A',
@@ -795,6 +797,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 8,
     marginBottom: 12,
   },
   statusLabel: {
@@ -803,6 +807,8 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   statusBadge: {
+    flexShrink: 1,
+    maxWidth: '100%',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,
@@ -915,6 +921,7 @@ const styles = StyleSheet.create({
     color: '#4F46E5',
     fontSize: 13,
     fontWeight: '800',
+    textAlign: 'center',
   },
   restoreBtn: {
     flex: 1,
@@ -930,6 +937,7 @@ const styles = StyleSheet.create({
     color: '#4F46E5',
     fontSize: 13,
     fontWeight: '800',
+    textAlign: 'center',
   },
   settingRow: {
     flexDirection: 'row',
@@ -940,6 +948,7 @@ const styles = StyleSheet.create({
     borderColor: '#F1F5F9',
   },
   rowLabel: {
+    flexShrink: 1,
     fontSize: 14,
     fontWeight: '700',
     color: '#1E293B',
@@ -957,13 +966,13 @@ const styles = StyleSheet.create({
   },
   retentionPillRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 4,
+    flexWrap: 'wrap',
+    gap: 8,
     marginBottom: 16,
   },
   retentionBtn: {
-    flex: 1,
     paddingVertical: 8,
+    paddingHorizontal: 12,
     backgroundColor: '#F8FAFC',
     borderRadius: 10,
     alignItems: 'center',
@@ -975,9 +984,10 @@ const styles = StyleSheet.create({
     borderColor: '#4F46E5',
   },
   retentionText: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '600',
     color: '#64748B',
+    textAlign: 'center',
   },
   retentionTextSel: {
     color: '#FFFFFF',
@@ -1041,7 +1051,9 @@ const styles = StyleSheet.create({
     marginVertical: 12,
   },
   goalStatItem: {
+    flex: 1,
     alignItems: 'center',
+    paddingHorizontal: 6,
   },
   inlineCalorieRow: {
     flexDirection: 'row',
@@ -1075,6 +1087,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '800',
     color: '#0F172A',
+    textAlign: 'center',
   },
   goalStatLabel: {
     fontSize: 11,
@@ -1093,23 +1106,24 @@ const styles = StyleSheet.create({
   },
   macroPillsRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexWrap: 'wrap',
     marginBottom: 12,
     gap: 8,
   },
   macroPill: {
-    flex: 1,
     backgroundColor: '#F8FAFC',
     paddingVertical: 7,
+    paddingHorizontal: 10,
     borderRadius: 10,
     alignItems: 'center',
     borderWidth: 1,
     borderColor: '#E2E8F0',
   },
   macroPillText: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '700',
     color: '#334155',
+    textAlign: 'center',
   },
   adjustGoalsBtn: {
     backgroundColor: '#10B981',

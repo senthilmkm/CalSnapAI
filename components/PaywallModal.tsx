@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, Modal, TouchableOpacity, ScrollView, StyleSheet, ActivityIndicator, Alert, Platform, Linking, Image } from 'react-native';
-import { X, Check, Zap, ShieldCheck, Sparkles, RefreshCw, Flame, Sliders, FileText, Calendar, ChevronLeft } from 'lucide-react-native';
+import { View, Text, Modal, TouchableOpacity, ScrollView, StyleSheet, ActivityIndicator, Alert, Platform, Linking, Image, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { X, Check, Zap, ShieldCheck, Sparkles, Flame, Sliders, FileText, Calendar, ChevronLeft } from 'lucide-react-native';
 import Purchases, { PurchasesPackage } from 'react-native-purchases';
 import { useAppStore } from '../services/storage';
 import pricingConfig from '../config/pricing.json';
@@ -13,28 +14,24 @@ interface PaywallModalProps {
 }
 
 const PRIVACY_URL = 'https://senthilmkm.github.io/CalSnapAI/privacy.html';
-const TERMS_URL = 'https://senthilmkm.github.io/CalSnapAI/support.html';
+const TERMS_URL = 'https://senthilmkm.github.io/CalSnapAI/terms.html';
 
 export const PaywallModal: React.FC<PaywallModalProps> = ({ visible, onClose, reason = 'upgrade' }) => {
+  const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
+  const trialPhotoHeight = Math.round(Math.min(280, Math.max(150, windowHeight * 0.3)));
   const [selectedPlan, setSelectedPlan] = useState<'annual' | 'monthly'>('annual');
   const copy = paywallCopy(reason, pricingConfig);
   const [loading, setLoading] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [packages, setPackages] = useState<{ monthly?: PurchasesPackage; annual?: PurchasesPackage }>({});
 
-  const signInWithApple = useAppStore((state) => state.signInWithApple);
   const setProfile = useAppStore((state) => state.setProfile);
   const meals = useAppStore((state) => state.meals);
   const savedPhoto = [...meals].reverse().find((meal) => {
     const uri = meal?.image_uri || '';
     return uri.length > 20 && uri !== 'MOCK_IMAGE_DATA';
   });
-
-  const markGoalSetup = () => {
-    if (!useAppStore.getState().profile.has_completed_onboarding) {
-      setProfile({ goal_setup_pending: true });
-    }
-  };
 
   // Fetch Offerings from RevenueCat
   useEffect(() => {
@@ -88,10 +85,13 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({ visible, onClose, re
           const prodId = (proEntitlement?.productIdentifier || '').toLowerCase();
           const tier = prodId.includes('yearly') || prodId.includes('annual') || selectedPlan === 'annual' ? 'annual' : 'monthly';
           setProfile({ is_pro_subscriber: true, subscription_tier: tier });
-          markGoalSetup();
+          const trialDays = selectedPlan === 'annual' ? pricingConfig.annual.trial_days : pricingConfig.monthly.trial_days;
+          const period = String(proEntitlement?.periodType || '');
           Alert.alert(
             'Welcome to CalSnap AI Pro',
-            `Your ${pricingConfig.annual.trial_days}-day free trial is now active. You will not be charged until your trial ends.`
+            period === 'TRIAL' || period === 'INTRO'
+              ? `Your ${trialDays}-day free trial is now active. You will not be charged until the trial ends.`
+              : 'CalSnap AI Pro is active.'
           );
           onClose();
           return;
@@ -121,7 +121,6 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({ visible, onClose, re
           const prodId = (proEntitlement?.productIdentifier || '').toLowerCase();
           const tier = prodId.includes('yearly') || prodId.includes('annual') ? 'annual' : 'monthly';
           setProfile({ is_pro_subscriber: true, subscription_tier: tier });
-          markGoalSetup();
           Alert.alert('Purchases Restored', 'Your CalSnap Pro access has been restored!');
           onClose();
           return;
@@ -148,6 +147,26 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({ visible, onClose, re
     }
   };
 
+  const legalRow = (
+    <View style={styles.legalFooter}>
+      <TouchableOpacity onPress={() => openURL(TERMS_URL)} style={styles.legalLinkBtn}>
+        <Text style={styles.legalLinkText}>Terms</Text>
+      </TouchableOpacity>
+      <Text style={styles.legalDivider}>·</Text>
+      <TouchableOpacity onPress={() => openURL(PRIVACY_URL)} style={styles.legalLinkBtn}>
+        <Text style={styles.legalLinkText}>Privacy</Text>
+      </TouchableOpacity>
+      <Text style={styles.legalDivider}>·</Text>
+      <TouchableOpacity onPress={handleRestorePurchases} disabled={restoring} style={styles.legalLinkBtn}>
+        {restoring ? (
+          <ActivityIndicator size="small" color="#4F46E5" />
+        ) : (
+          <Text style={styles.legalRestoreText}>Restore</Text>
+        )}
+      </TouchableOpacity>
+    </View>
+  );
+
   const isTrialScreen = reason === 'free_logs_used' || reason === 'trial_required';
   const annualPrice = packages.annual?.product.priceString || pricingConfig.annual.display_price;
   const monthlyPrice = packages.monthly?.product.priceString || pricingConfig.monthly.display_price;
@@ -160,19 +179,25 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({ visible, onClose, re
       <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
         <View style={styles.container}>
           <TouchableOpacity
-            style={styles.backCircle}
+            style={[styles.backCircle, { top: insets.top + 8 }]}
             onPress={onClose}
             accessibilityLabel="Back"
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
             <ChevronLeft size={22} color="#0F172A" />
           </TouchableOpacity>
-          <ScrollView contentContainerStyle={styles.trialScroll} showsVerticalScrollIndicator={false}>
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.trialScroll, { paddingBottom: 16 }]} showsVerticalScrollIndicator={false}>
+            <View style={{ height: insets.top + 52 }} />
             {savedPhoto?.image_uri ? (
-              <Image source={{ uri: savedPhoto.image_uri }} style={styles.trialPhoto} />
+              <Image
+                source={{ uri: savedPhoto.image_uri }}
+                style={[styles.trialPhoto, { height: trialPhotoHeight }]}
+                resizeMode="contain"
+              />
             ) : null}
             <Text style={styles.trialHeadline}>Start your 7-day free trial to continue</Text>
-            <Text style={styles.trialSub}>You pay nothing today. Cancel anytime.</Text>
+            <Text style={styles.trialSub}>You pay nothing today. Cancel in Apple subscriptions.</Text>
+            <Text style={styles.trialSub}>A barcode, Quick Add, staple, or another photo uses this trial. Meals already saved stay on this phone.</Text>
 
             <TouchableOpacity
               style={[styles.trialPlan, selectedPlan === 'annual' && styles.trialPlanOn]}
@@ -192,6 +217,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({ visible, onClose, re
             >
               <Text style={styles.trialPlanTitle}>Monthly</Text>
               <Text style={styles.trialPlanPrice}>{monthlyPrice}/mo</Text>
+              <Text style={styles.trialPlanEq}>7 days free</Text>
             </TouchableOpacity>
 
             <TouchableOpacity style={styles.trialCta} onPress={handleStartTrial} disabled={loading} activeOpacity={0.85}>
@@ -205,25 +231,10 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({ visible, onClose, re
               )}
             </TouchableOpacity>
             <Text style={styles.trialFine}>{priceLine}</Text>
-
-            <View style={styles.legalFooter}>
-              <TouchableOpacity onPress={() => openURL(TERMS_URL)} style={styles.legalLinkBtn}>
-                <Text style={styles.legalLinkText}>Terms</Text>
-              </TouchableOpacity>
-              <Text style={styles.legalDivider}>·</Text>
-              <TouchableOpacity onPress={() => openURL(PRIVACY_URL)} style={styles.legalLinkBtn}>
-                <Text style={styles.legalLinkText}>Privacy</Text>
-              </TouchableOpacity>
-              <Text style={styles.legalDivider}>·</Text>
-              <TouchableOpacity onPress={handleRestorePurchases} disabled={restoring} style={styles.legalLinkBtn}>
-                {restoring ? (
-                  <ActivityIndicator size="small" color="#4F46E5" />
-                ) : (
-                  <Text style={styles.legalRestoreText}>Restore</Text>
-                )}
-              </TouchableOpacity>
-            </View>
           </ScrollView>
+          <View style={[styles.legalDock, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+            {legalRow}
+          </View>
         </View>
       </Modal>
     );
@@ -245,7 +256,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({ visible, onClose, re
           </TouchableOpacity>
         )}
 
-        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.scrollContent, { paddingBottom: 16 }]} showsVerticalScrollIndicator={false}>
           {/* Header Badge */}
           <View style={styles.badgeRow}>
             <View style={styles.badge}>
@@ -342,7 +353,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({ visible, onClose, re
           {/* No Payment Due Now Reassurance */}
           <View style={styles.noPayPill}>
             <Check size={15} color="#059669" strokeWidth={3} />
-            <Text style={styles.noPayText}>No Payment Due Now • Cancel anytime in 1 tap</Text>
+            <Text style={styles.noPayText}>Nothing due today. Cancel in Apple subscriptions.</Text>
           </View>
 
           {/* Main CTA */}
@@ -368,32 +379,10 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({ visible, onClose, re
             </Text>
           </View>
 
-          {/* Mandatory Apple Subscription Legal Footer (Guideline 3.1.2) */}
-          <View style={styles.legalFooter}>
-            <TouchableOpacity onPress={handleRestorePurchases} disabled={restoring} style={styles.legalLinkBtn}>
-              {restoring ? (
-                <ActivityIndicator size="small" color="#4F46E5" />
-              ) : (
-                <>
-                  <RefreshCw size={13} color="#4F46E5" style={{ marginRight: 4 }} />
-                  <Text style={styles.legalRestoreText}>Restore Purchases</Text>
-                </>
-              )}
-            </TouchableOpacity>
-
-            <Text style={styles.legalDivider}>•</Text>
-
-            <TouchableOpacity onPress={() => openURL(PRIVACY_URL)} style={styles.legalLinkBtn}>
-              <Text style={styles.legalLinkText}>Privacy Policy</Text>
-            </TouchableOpacity>
-
-            <Text style={styles.legalDivider}>•</Text>
-
-            <TouchableOpacity onPress={() => openURL(TERMS_URL)} style={styles.legalLinkBtn}>
-              <Text style={styles.legalLinkText}>Terms of Use</Text>
-            </TouchableOpacity>
-          </View>
         </ScrollView>
+        <View style={[styles.legalDock, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+          {legalRow}
+        </View>
       </View>
     </Modal>
   );
@@ -406,7 +395,6 @@ const styles = StyleSheet.create({
   },
   backCircle: {
     position: 'absolute',
-    top: Platform.OS === 'ios' ? 56 : 24,
     left: 16,
     zIndex: 10,
     width: 36,
@@ -792,9 +780,15 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   guaranteeText: {
+    flex: 1,
+    flexShrink: 1,
     fontSize: 12,
     color: '#64748B',
     fontWeight: '500',
+  },
+  legalDock: {
+    backgroundColor: '#FFFFFF',
+    paddingTop: 4,
   },
   legalFooter: {
     flexDirection: 'row',

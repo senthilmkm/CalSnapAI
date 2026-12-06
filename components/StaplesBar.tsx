@@ -45,6 +45,7 @@ export function StaplesBar({ selectedDateStr }: StaplesBarProps) {
   const [protein, setProtein] = useState('10');
   const [carbs, setCarbs] = useState('15');
   const [fat, setFat] = useState('5');
+  const [fiber, setFiber] = useState('');
   const [mealType, setMealType] = useState<'Breakfast' | 'Lunch' | 'Dinner' | 'Snack'>('Breakfast');
 
   const handleTapStaple = (staple: StapleItem) => {
@@ -112,6 +113,7 @@ export function StaplesBar({ selectedDateStr }: StaplesBarProps) {
     const pVal = parseInt(protein, 10) || 0;
     const cVal = parseInt(carbs, 10) || 0;
     const fVal = parseInt(fat, 10) || 0;
+    const fiberVal = parseInt(fiber, 10) || 0;
 
     addStaple({
       icon: icon.trim() || '🍱',
@@ -120,12 +122,14 @@ export function StaplesBar({ selectedDateStr }: StaplesBarProps) {
       protein_g: pVal,
       carbs_g: cVal,
       fat_g: fVal,
+      fiber_g: fiberVal,
       meal_type: mealType,
     });
 
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setModalVisible(false);
     setName('');
+    setFiber('');
   };
 
   return (
@@ -265,6 +269,17 @@ export function StaplesBar({ selectedDateStr }: StaplesBarProps) {
                   onChangeText={setFat}
                 />
               </View>
+            </View>
+            <View style={styles.fiberField}>
+              <Text style={styles.inputLabel}>Fiber (g)</Text>
+              <TextInput
+                style={styles.input}
+                keyboardType="numeric"
+                value={fiber}
+                onChangeText={setFiber}
+                placeholder="0"
+                placeholderTextColor="#94A3B8"
+              />
             </View>
 
             <TouchableOpacity style={styles.saveBtn} onPress={handleSaveCustomStaple} activeOpacity={0.85}>
@@ -479,6 +494,9 @@ const styles = StyleSheet.create({
   macroRow: {
     flexDirection: 'row',
     gap: 8,
+    marginBottom: 12,
+  },
+  fiberField: {
     marginBottom: 24,
   },
   macroCol: {

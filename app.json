@@ -19,7 +19,6 @@
       "usesAppleSignIn": true,
       "infoPlist": {
         "NSCameraUsageDescription": "CalSnap AI needs camera access to identify food items and estimate calories instantly.",
-        "NSMicrophoneUsageDescription": "CalSnap AI needs microphone access to record quick voice notes about your meal.",
         "ITSAppUsesNonExemptEncryption": false
       }
     },
@@ -32,8 +31,7 @@
       },
       "package": "com.senthilkannan.calsnapai",
       "permissions": [
-        "android.permission.CAMERA",
-        "android.permission.RECORD_AUDIO"
+        "android.permission.CAMERA"
       ]
     },
     "web": {
@@ -43,8 +41,20 @@
     },
     "plugins": [
       "expo-router",
-      "expo-camera",
-      "expo-image-picker",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "CalSnap AI needs camera access to identify food items and estimate calories instantly.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "microphonePermission": false
+        }
+      ],
       "expo-notifications",
       "expo-apple-authentication",
       [

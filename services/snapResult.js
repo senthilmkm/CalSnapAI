@@ -1,3 +1,7 @@
+function recordedFiber(value) {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
 function formatMacroGrams(value) {
   const n = Number(value);
   if (!Number.isFinite(n)) return '0g';
@@ -14,6 +18,7 @@ function showPhotoMacroBar(hasSavedMeal, hasPhoto, analyzing) {
 }
 
 module.exports = {
+  recordedFiber,
   formatMacroGrams,
   showSnapCaptureChrome,
   showPhotoMacroBar,

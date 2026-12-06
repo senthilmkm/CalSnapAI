@@ -33,7 +33,7 @@ An App Store update keeps local data for an active trial and a paid plan. Before
 
 - The AsyncStorage key is still `calsnap-storage-v2` in `services/storage.ts`
 - The bundle id is still `com.senthilkannan.calsnapai`
-- The persist merge keeps the saved state. It may remove only the sample weigh-ins `w-1` through `w-6`
+- The persist merge keeps the saved state. It may remove only the sample weigh-ins `w-1` through `w-6`. It may also fill fiber on the five built-in staples when that field is missing. It must not clear meals, goals, trial state, or Pro.
 - A RevenueCat update with no `entitlements.active` returns without clearing `is_pro_subscriber`
 - The keychain quota key is still `calsnap_meal_quota`
 

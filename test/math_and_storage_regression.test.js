@@ -499,13 +499,14 @@ const daysToGoal = Math.ceil(totalDeficit / dailyDeficit); // ~111 days (~16 wee
 assert.strictEqual(daysToGoal, 111);
 console.log('✅ PASSED 7.1: Mifflin-St Jeor BMR, TDEE, and projected goal timeline math verified.');
 
-// 7.3: Atwater Macro Distribution Test (28% P, 40% C, 29% F)
-const proteinG = Math.round((expectedTarget * 0.28) / 4);
-const carbsG = Math.round((expectedTarget * 0.40) / 4);
-const fatG = Math.round((expectedTarget * 0.29) / 9);
-assert.strictEqual(proteinG, 133); // (1898 * 0.28) / 4 = 132.86 -> 133g
-assert.strictEqual(carbsG, 190);   // (1898 * 0.40) / 4 = 189.8 -> 190g
-assert.strictEqual(fatG, 61);      // (1898 * 0.29) / 9 = 61.15 -> 61g
+// 7.2: Protein 28%, carbs 40%, fat takes the calories that remain
+const { macroGramsForCalories } = require('../services/goalMath');
+const macros = macroGramsForCalories(expectedTarget);
+assert.strictEqual(macros.proteinG, 133);
+assert.strictEqual(macros.carbsG, 190);
+assert.strictEqual(macros.fatG, 67);
+const assignedCalories = macros.proteinG * 4 + macros.carbsG * 4 + macros.fatG * 9;
+assert.ok(Math.abs(assignedCalories - expectedTarget) <= 4, 'Protein, carbs, and fat should add up to the calorie target');
 console.log('✅ PASSED 7.2: Atwater 4-4-9 macro distribution targets verified.');
 
 // 7.4: completeOnboarding and skipOnboarding state mutation test

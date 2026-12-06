@@ -220,11 +220,11 @@ function withLaunchPrompt(quota, today) {
 function paywallCopy(reason, config) {
   const days = (config && config.annual && config.annual.trial_days) || (config && config.monthly && config.monthly.trial_days) || 7;
   const free = (config && config.free_tier) || {};
-  const detail = free.limit_detail || 'A photo, a barcode, a Quick Add, or a staple each needs the 7-day free trial. You pay nothing today. Then $29.99/year or $9.99/month. Cancel anytime before the trial ends.';
+  const detail = free.limit_detail || 'Your first food photo is saved. The next food log starts the 7-day free trial. You pay nothing today. Then $29.99/year or $9.99/month. Cancel anytime before the trial ends.';
   const library = {
     launch: {
       headline: free.launch_headline || 'Start your 7-day free trial',
-      subheadline: free.launch_subheadline || 'A photo, a barcode, a Quick Add, or a staple each needs the trial. You pay nothing today.',
+      subheadline: free.launch_subheadline || 'The next food log starts the trial. You pay nothing today.',
     },
     second_meal: {
       headline: free.second_meal_headline || 'Start your 7-day free trial',
@@ -232,19 +232,19 @@ function paywallCopy(reason, config) {
     },
     feature: {
       headline: free.feature_headline || 'This unlocks with the 7-day trial',
-      subheadline: (config && config.paywall_subheadline) || 'Zero-friction food logging, weekly calorie banking, and interactive oil sliders.',
+      subheadline: (config && config.paywall_subheadline) || 'More food logs, calorie banking, portion and cooking oil, and PDF or CSV export.',
     },
     upgrade: {
       headline: (config && config.paywall_headline) || 'Unlock CalSnap AI Pro',
-      subheadline: (config && config.paywall_subheadline) || 'Zero-friction food logging, weekly calorie banking, and interactive oil sliders.',
+      subheadline: (config && config.paywall_subheadline) || 'More food logs, calorie banking, portion and cooking oil, and PDF or CSV export.',
     },
     free_logs_used: {
       headline: free.free_logs_headline || 'Start your 7-day free trial',
-      subheadline: free.free_logs_subheadline || 'A photo, a barcode, a Quick Add, or a staple each needs the trial. You pay nothing today.',
+      subheadline: free.free_logs_subheadline || 'Your first food photo is saved. The next food log starts the trial. You pay nothing today.',
     },
     trial_required: {
       headline: free.trial_required_headline || 'Start your 7-day free trial',
-      subheadline: free.trial_required_subheadline || 'A photo, a barcode, a Quick Add, or a staple each needs the trial. You pay nothing today.',
+      subheadline: free.trial_required_subheadline || 'Your first food photo is saved. The next food log starts the trial. You pay nothing today.',
     },
   };
   const chosen = library[reason] || library.upgrade;

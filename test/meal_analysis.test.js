@@ -78,13 +78,15 @@ function request(overrides = {}) {
 
 test('meal prompt and generation config keep the fields a snap shows', () => {
   const prompt = buildMealPrompt('  dal  ', '  Tamil  ');
-  assert.match(prompt, /Voice note: "dal"/);
+  assert.match(prompt, /Note: "dal"/);
   assert.match(prompt, /Cuisine: "Tamil"/);
   assert.match(prompt, /glucose_impact_score/);
   assert.match(prompt, /never inside item fat/);
   assert.match(prompt, /without the cooking oil/);
   assert.match(prompt, /ai_tip/);
-  assert.match(buildMealPrompt('   ', ''), /Voice note: "None"/);
+  assert.match(prompt, /fiber_g/);
+  assert.match(prompt, /Do not add fiber to calories/);
+  assert.match(buildMealPrompt('   ', ''), /Note: "None"/);
   assert.match(buildMealPrompt('   ', ''), /Cuisine: "Standard"/);
   assert.match(buildMealPrompt(null, null), /Cuisine: "Standard"/);
 

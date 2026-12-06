@@ -15,7 +15,7 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
-import { Camera, Image as ImageIcon, Mic, Sparkles, XCircle, HelpCircle, Info, Barcode, Check } from 'lucide-react-native';
+import { Camera, Image as ImageIcon, StickyNote, Sparkles, XCircle, HelpCircle, Info, Barcode, Check } from 'lucide-react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
@@ -24,7 +24,7 @@ import * as Haptics from 'expo-haptics';
 import { useAppStore } from '../../services/storage';
 import { analyzeMealImage, parseNaturalLanguageMeal } from '../../services/api';
 import { pillForOil, totalsWithOil } from '../../services/oilMath';
-import { formatMacroGrams, showPhotoMacroBar, showSnapCaptureChrome } from '../../services/snapResult';
+import { formatMacroGrams, recordedFiber, showPhotoMacroBar, showSnapCaptureChrome } from '../../services/snapResult';
 import { OilSlider } from '../../components/OilSlider';
 import { PortionSlider } from '../../components/PortionSlider';
 import { PaywallModal } from '../../components/PaywallModal';
@@ -37,7 +37,6 @@ export default function SnapScreen() {
   const router = useRouter();
   const [analyzing, setAnalyzing] = useState(false);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
-  const [recordingVoice, setRecordingVoice] = useState(false);
   const [voiceNote, setVoiceNote] = useState('');
   const [customNoteModalVisible, setCustomNoteModalVisible] = useState(false);
   const [customNoteDraft, setCustomNoteDraft] = useState('');
@@ -45,7 +44,6 @@ export default function SnapScreen() {
   const [paywallVisible, setPaywallVisible] = useState(false);
   const [paywallReason, setPaywallReason] = useState<'second_meal' | 'feature' | 'upgrade' | 'trial_required'>('second_meal');
   const [barcodeModalVisible, setBarcodeModalVisible] = useState(false);
-  const [extraToolsOpen, setExtraToolsOpen] = useState(false);
   const [cookingOpen, setCookingOpen] = useState(false);
   const [aiConsentModalVisible, setAiConsentModalVisible] = useState(false);
   const [pendingAIAction, setPendingAIAction] = useState<'camera' | 'gallery' | null>(null);
@@ -125,9 +123,7 @@ export default function SnapScreen() {
     setSelectedImage(null);
     setCurrentMealId(null);
     setVoiceNote('');
-    setRecordingVoice(false);
     setCookingStyle('light');
-    setExtraToolsOpen(false);
     setCookingOpen(false);
     scrollRef.current?.scrollTo({ y: 0, animated });
   }, []);
@@ -138,18 +134,6 @@ export default function SnapScreen() {
       resetSnapView(false);
     }, [resetSnapView])
   );
-
-  // Paywall Gate Verification
-  const verifyPaywallGate = (): boolean => {
-    if (!useAppStore.getState().isQuotaReady()) return false;
-    if (!useAppStore.getState().canLogAnotherMeal()) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-      setPaywallReason('trial_required');
-      setPaywallVisible(true);
-      return false;
-    }
-    return true;
-  };
 
   const verifyPhotoGate = (): boolean => {
     if (!useAppStore.getState().isQuotaReady()) return false;
@@ -253,18 +237,16 @@ export default function SnapScreen() {
     const actionToRun = pendingAIAction;
     setPendingAIAction(null);
 
-    if (!verifyPaywallGate()) return;
+    if (actionToRun !== 'camera' && actionToRun !== 'gallery') return;
+    if (!verifyPhotoGate()) return;
 
-    // Direct execution of pending action after consent granted
-    if (actionToRun === 'camera') {
-      setTimeout(() => {
+    setTimeout(() => {
+      if (actionToRun === 'camera') {
         executeCameraLaunch();
-      }, 250);
-    } else if (actionToRun === 'gallery') {
-      setTimeout(() => {
+      } else {
         executeGalleryLaunch();
-      }, 250);
-    }
+      }
+    }, 250);
   };
 
   const handleConsentDecline = () => {
@@ -361,6 +343,7 @@ export default function SnapScreen() {
         total_protein_g: result.total_protein_g,
         total_carbs_g: result.total_carbs_g,
         total_fat_g: plated.totalFat,
+        ...(typeof result.total_fiber_g === 'number' ? { total_fiber_g: result.total_fiber_g } : {}),
         glucose_impact_score: result.glucose_impact_score,
         energy_crash_risk: result.energy_crash_risk,
         ai_tip: result.ai_tip,
@@ -390,45 +373,14 @@ export default function SnapScreen() {
   };
 
   const handleToggleVoice = async () => {
-    if (recordingVoice) {
-      setRecordingVoice(false);
-      await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      return;
-    }
-
     if (voiceNote) {
-      // Clear existing voice note
       setVoiceNote('');
-      setRecordingVoice(false);
       await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       return;
     }
-
-    Alert.alert(
-      '🎙️ Add Meal Details',
-      'You can add voice/text details BEFORE or AFTER taking a photo (e.g. "cooked in ghee", "ate half portion").',
-      [
-        {
-          text: '🎙️ Record Voice Note',
-          onPress: async () => {
-            setRecordingVoice(true);
-            await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-            setTimeout(() => {
-              setRecordingVoice(false);
-              setVoiceNote("Extra olive oil dressing, half portion eaten");
-            }, 3000);
-          },
-        },
-        {
-          text: '✍️ Type Custom Note',
-          onPress: () => {
-            setCustomNoteDraft(voiceNote || '');
-            setCustomNoteModalVisible(true);
-          },
-        },
-        { text: 'Cancel', style: 'cancel' },
-      ]
-    );
+    setCustomNoteDraft('');
+    setCustomNoteModalVisible(true);
+    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   };
 
   const handleSnapAnother = () => {
@@ -560,61 +512,35 @@ export default function SnapScreen() {
           )}
         </View>
           {photoMacrosVisible && activeMeal && (
-            <View style={styles.macroBar}>
-              <View>
-                <Text style={styles.macroKcal}>{activeMeal.total_calories}</Text>
-                <Text style={styles.macroKcalUnit}>kcal</Text>
+            <View style={styles.macroPanel}>
+              <View style={styles.macroBar}>
+                <View>
+                  <Text style={styles.macroKcal}>{activeMeal.total_calories}</Text>
+                  <Text style={styles.macroKcalUnit}>kcal</Text>
+                </View>
+                <View style={styles.macroRow}>
+                  <View style={styles.macroItem}>
+                    <Text style={styles.macroValue}>{formatMacroGrams(activeMeal.total_protein_g)}</Text>
+                    <Text style={styles.macroLabel}>Protein</Text>
+                  </View>
+                  <View style={styles.macroItem}>
+                    <Text style={styles.macroValue}>{formatMacroGrams(activeMeal.total_carbs_g)}</Text>
+                    <Text style={styles.macroLabel}>Carbs</Text>
+                  </View>
+                  <View style={styles.macroItem}>
+                    <Text style={styles.macroValue}>{formatMacroGrams(activeMeal.total_fat_g)}</Text>
+                    <Text style={styles.macroLabel}>Fat</Text>
+                  </View>
+                </View>
               </View>
-              <View style={styles.macroRow}>
-                <View style={styles.macroItem}>
-                  <Text style={styles.macroValue}>{formatMacroGrams(activeMeal.total_protein_g)}</Text>
-                  <Text style={styles.macroLabel}>Protein</Text>
-                </View>
-                <View style={styles.macroItem}>
-                  <Text style={styles.macroValue}>{formatMacroGrams(activeMeal.total_carbs_g)}</Text>
-                  <Text style={styles.macroLabel}>Carbs</Text>
-                </View>
-                <View style={styles.macroItem}>
-                  <Text style={styles.macroValue}>{formatMacroGrams(activeMeal.total_fat_g)}</Text>
-                  <Text style={styles.macroLabel}>Fat</Text>
-                </View>
-              </View>
+              {recordedFiber(activeMeal.total_fiber_g) ? (
+                <Text style={styles.fiberOnPhoto}>Fiber {formatMacroGrams(activeMeal.total_fiber_g)}</Text>
+              ) : null}
             </View>
           )}
         </View>
 
-        {captureChromeVisible && !extraToolsOpen && (
-          <TouchableOpacity
-            style={styles.moreWaysBtn}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              setExtraToolsOpen(true);
-            }}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.moreWaysText}>Barcode, library, or note</Text>
-          </TouchableOpacity>
-        )}
-
-        {captureChromeVisible && extraToolsOpen && (
-          <TouchableOpacity
-            style={[styles.voiceBar, recordingVoice && styles.voiceBarActive, !!voiceNote && styles.voiceBarFilled]}
-            onPress={handleToggleVoice}
-            activeOpacity={0.85}
-          >
-            <Mic size={20} color={recordingVoice ? '#EF4444' : voiceNote ? '#047857' : '#4F46E5'} />
-            <Text style={[styles.voiceText, !!voiceNote && styles.voiceTextFilled]}>
-              {recordingVoice
-                ? 'Recording note...'
-                : voiceNote
-                ? `Note: "${voiceNote}"`
-                : 'Add a note'}
-            </Text>
-            {!!voiceNote && <XCircle size={18} color="#047857" />}
-          </TouchableOpacity>
-        )}
-
-        {captureChromeVisible && extraToolsOpen && (
+        {captureChromeVisible && (
           <View style={styles.actionRow}>
             <TouchableOpacity style={styles.galleryBtn} onPress={handlePickImage} activeOpacity={0.85}>
               <ImageIcon size={18} color="#475569" />
@@ -641,6 +567,20 @@ export default function SnapScreen() {
           </View>
         )}
 
+        {captureChromeVisible && (
+          <TouchableOpacity
+            style={styles.noteLink}
+            onPress={handleToggleVoice}
+            activeOpacity={0.8}
+          >
+            <StickyNote size={16} color={voiceNote ? '#047857' : '#64748B'} />
+            <Text style={[styles.noteLinkText, !!voiceNote && styles.noteLinkTextFilled]} numberOfLines={1}>
+              {voiceNote ? `Note: "${voiceNote}"` : 'Add a note'}
+            </Text>
+            {!!voiceNote && <XCircle size={16} color="#047857" />}
+          </TouchableOpacity>
+        )}
+
         {/* Live Interactive Results Container */}
         {activeMeal && (
           <View style={styles.resultContainer}>
@@ -664,40 +604,27 @@ export default function SnapScreen() {
                 <Text style={styles.dishTitle} numberOfLines={2} ellipsizeMode="tail">
                   {activeMeal.dish_name}
                 </Text>
-                {!!voiceNote && !recordingVoice && (
+                {!!voiceNote && (
                   <Text style={styles.attachedNote} numberOfLines={2}>
                     Note: {voiceNote}
                   </Text>
                 )}
               </View>
-              <TouchableOpacity
-                style={[styles.addNoteBtn, !!voiceNote && styles.addNoteBtnFilled]}
-                onPress={handleToggleVoice}
-                activeOpacity={0.85}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                accessibilityLabel={voiceNote ? 'Clear note' : 'Add note'}
-              >
-                {recordingVoice ? (
-                  <Mic size={14} color="#EF4444" />
-                ) : voiceNote ? (
-                  <XCircle size={14} color="#047857" />
-                ) : (
-                  <Mic size={14} color="#4338CA" />
-                )}
-                <Text style={[styles.addNoteBtnText, !!voiceNote && styles.addNoteBtnTextFilled]}>
-                  {recordingVoice ? 'Recording' : voiceNote ? 'Clear note' : 'Add note'}
-                </Text>
-              </TouchableOpacity>
             </View>
             {!photoMacrosVisible && (
-              <View style={styles.savedNumbersRow}>
-                <View style={styles.dishCalsBadge}>
-                  <Text style={styles.dishCalsText}>{activeMeal.total_calories}</Text>
-                  <Text style={styles.dishCalsUnit}>kcal</Text>
+              <View>
+                <View style={styles.savedNumbersRow}>
+                  <View style={styles.dishCalsBadge}>
+                    <Text style={styles.dishCalsText}>{activeMeal.total_calories}</Text>
+                    <Text style={styles.dishCalsUnit}>kcal</Text>
+                  </View>
+                  <Text style={styles.savedMacroText}>{formatMacroGrams(activeMeal.total_protein_g)} protein</Text>
+                  <Text style={styles.savedMacroText}>{formatMacroGrams(activeMeal.total_carbs_g)} carbs</Text>
+                  <Text style={styles.savedMacroText}>{formatMacroGrams(activeMeal.total_fat_g)} fat</Text>
                 </View>
-                <Text style={styles.savedMacroText}>{formatMacroGrams(activeMeal.total_protein_g)} protein</Text>
-                <Text style={styles.savedMacroText}>{formatMacroGrams(activeMeal.total_carbs_g)} carbs</Text>
-                <Text style={styles.savedMacroText}>{formatMacroGrams(activeMeal.total_fat_g)} fat</Text>
+                {recordedFiber(activeMeal.total_fiber_g) ? (
+                  <Text style={styles.fiberSaved}>Fiber {formatMacroGrams(activeMeal.total_fiber_g)}</Text>
+                ) : null}
               </View>
             )}
 
@@ -839,9 +766,9 @@ export default function SnapScreen() {
           style={styles.noteModalOverlay}
         >
           <View style={styles.noteModalCard}>
-            <Text style={styles.noteModalTitle}>Add Meal Details</Text>
+            <Text style={styles.noteModalTitle}>Add a note</Text>
             <Text style={styles.noteModalSub}>
-              Helps AI precision (e.g. "cooked in olive oil", "half portion", "2 boiled eggs")
+              Use this before a camera photo or a Photo Library photo. A barcode scan does not use it. For example: cooked in olive oil, or half the plate.
             </Text>
             <TextInput
               style={styles.noteModalInput}
@@ -867,14 +794,13 @@ export default function SnapScreen() {
                   const trimmed = customNoteDraft.trim();
                   if (trimmed) {
                     setVoiceNote(trimmed);
-                    setRecordingVoice(false);
                     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
                   }
                   setCustomNoteModalVisible(false);
                 }}
                 activeOpacity={0.85}
               >
-                <Text style={styles.noteSaveBtnText}>Save Details</Text>
+                <Text style={styles.noteSaveBtnText}>Save note</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -992,7 +918,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: 20,
-    paddingBottom: 100,
+    paddingBottom: 140,
   },
   photoFrame: {
     width: '100%',
@@ -1012,13 +938,23 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
+  macroPanel: {
+    backgroundColor: '#0F172A',
+  },
   macroBar: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'space-between',
     paddingHorizontal: 12,
-    paddingVertical: 8,
-    backgroundColor: '#0F172A',
+    paddingTop: 8,
+  },
+  fiberOnPhoto: {
+    color: '#99F6E4',
+    fontSize: 13,
+    fontWeight: '700',
+    paddingHorizontal: 12,
+    paddingTop: 6,
+    paddingBottom: 10,
   },
   macroKcal: {
     color: '#FFFFFF',
@@ -1051,7 +987,7 @@ const styles = StyleSheet.create({
   previewImage: {
     width: '100%',
     height: '100%',
-    resizeMode: 'cover',
+    resizeMode: 'contain',
   },
   cameraPlaceholder: {
     width: '100%',
@@ -1251,36 +1187,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#10B981',
     width: 22,
   },
-  voiceBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#EEF2FF',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: 14,
-    marginBottom: 16,
-    gap: 10,
-    borderWidth: 1,
-    borderColor: '#C7D2FE',
-  },
-  voiceBarActive: {
-    backgroundColor: '#FEF2F2',
-    borderColor: '#FCA5A5',
-  },
-  voiceBarFilled: {
-    backgroundColor: '#ECFDF5',
-    borderColor: '#A7F3D0',
-  },
-  voiceText: {
-    fontSize: 13,
-    color: '#3730A3',
-    fontWeight: '600',
-    flex: 1,
-  },
-  voiceTextFilled: {
-    color: '#047857',
-    fontWeight: '700',
-  },
   cookingBlock: {
     marginTop: 2,
   },
@@ -1366,15 +1272,12 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#334155',
   },
-  moreWaysBtn: {
-    alignItems: 'center',
-    paddingVertical: 12,
+  fiberSaved: {
+    marginTop: 6,
     marginBottom: 8,
-  },
-  moreWaysText: {
     fontSize: 14,
-    fontWeight: '600',
-    color: '#64748B',
+    fontWeight: '700',
+    color: '#0F766E',
   },
   cookingToggle: {
     flexDirection: 'row',
@@ -1390,8 +1293,26 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 24,
+    marginBottom: 10,
     gap: 12,
+  },
+  noteLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginBottom: 20,
+    paddingVertical: 6,
+  },
+  noteLinkText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#64748B',
+    flexShrink: 1,
+  },
+  noteLinkTextFilled: {
+    color: '#047857',
+    fontWeight: '700',
   },
   galleryBtn: {
     flex: 1,
@@ -1406,6 +1327,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   controlBtnLabel: {
+    flexShrink: 1,
     fontSize: 12,
     fontWeight: '700',
     color: '#475569',
@@ -1423,6 +1345,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   barcodeBtnLabel: {
+    flexShrink: 1,
     fontSize: 12,
     fontWeight: '800',
     color: '#4338CA',
@@ -1584,7 +1507,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#64748B',
     marginBottom: 16,
-    lineHeight: 16,
+    lineHeight: 18,
   },
   noteModalInput: {
     backgroundColor: '#F8FAFC',

@@ -52,6 +52,13 @@ export default function InsightsScreen() {
   };
 
   const handleExportCSV = async () => {
+    if (!profile?.is_pro_subscriber) {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      setPaywallReason('feature');
+      setPaywallVisible(true);
+      return;
+    }
+
     try {
       setExporting(true);
       await exportNutritionCSVReport(meals);
@@ -110,46 +117,32 @@ export default function InsightsScreen() {
   const totalRangeProtein = rangeMeals.reduce((acc, m) => acc + (Number(m.total_protein_g) || 0), 0);
   const totalRangeCarbs = rangeMeals.reduce((acc, m) => acc + (Number(m.total_carbs_g) || 0), 0);
   const totalRangeFat = rangeMeals.reduce((acc, m) => acc + (Number(m.total_fat_g) || 0), 0);
+  const mealsByDay = new Map<string, typeof rangeMeals>();
+  for (const meal of rangeMeals) {
+    const day = new Date(meal.timestamp);
+    const key = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+    const bucket = mealsByDay.get(key) || [];
+    bucket.push(meal);
+    mealsByDay.set(key, bucket);
+  }
+  let fiberDays = 0;
+  let totalRangeFiber = 0;
+  for (const dayMeals of mealsByDay.values()) {
+    if (dayMeals.length === 0 || dayMeals.some((meal) => typeof meal.total_fiber_g !== 'number')) continue;
+    fiberDays += 1;
+    totalRangeFiber += dayMeals.reduce((acc, meal) => acc + Number(meal.total_fiber_g), 0);
+  }
 
   const avgDailyProtein = rangeMeals.length > 0 ? Math.round(totalRangeProtein / rangeActiveDays) : 0;
   const avgDailyCarbs = rangeMeals.length > 0 ? Math.round(totalRangeCarbs / rangeActiveDays) : 0;
   const avgDailyFat = rangeMeals.length > 0 ? Math.round(totalRangeFat / rangeActiveDays) : 0;
+  const avgDailyFiber = fiberDays > 0 ? Math.round(totalRangeFiber / fiberDays) : null;
 
-  const totalMacroGrams = (totalRangeProtein + totalRangeCarbs + totalRangeFat) || 1;
-  const proteinPct = rangeMeals.length > 0 ? Math.round((totalRangeProtein / totalMacroGrams) * 100) : 0;
-  const carbsPct = rangeMeals.length > 0 ? Math.round((totalRangeCarbs / totalMacroGrams) * 100) : 0;
-  const fatPct = rangeMeals.length > 0 ? Math.max(0, 100 - proteinPct - carbsPct) : 0;
-
-  // Clinical Grade Nutrition Quality Score Algorithm (strictly scoped to rangeMeals)
-  let qualityScore = 0;
-  let qualityBadge = 'NO DATA';
-  let qualityDesc = `Log a meal in this ${chartRange}-day window to see how balanced it is.`;
-
-  if (rangeMeals.length > 0) {
-    const targetProteinPerMeal = (goals.daily_protein_g || 140) / 3;
-    const avgProtein = Math.round(totalRangeProtein / rangeMeals.length);
-    
-    // 1. Protein Adequacy (Max 40 pts)
-    const proteinRatio = Math.min(1.5, avgProtein / Math.max(1, targetProteinPerMeal));
-    const proteinPts = Math.round(proteinRatio * 40);
-
-    // 2. Glycemic Stability (Max 40 pts)
-    const lowGlucoseMeals = rangeMeals.filter((m) => m.glucose_impact_score === 'LOW').length;
-    const glycemicRatio = lowGlucoseMeals / rangeMeals.length;
-    const glycemicPts = Math.round(glycemicRatio * 40);
-
-    // 3. Oil Control (Max 20 pts)
-    const avgOil = rangeMeals.reduce((acc, m) => acc + (Number(m.estimated_oil_g) || 0), 0) / rangeMeals.length;
-    const oilPts = avgOil <= 12 ? 20 : avgOil <= 20 ? 12 : 5;
-
-    qualityScore = Math.min(100, Math.max(0, proteinPts + glycemicPts + oilPts));
-    qualityBadge = qualityScore >= 85 ? 'EXCELLENT' : qualityScore >= 70 ? 'GOOD' : 'FAIR';
-    qualityDesc = `Your ${chartRange}-day average is ${avgProtein}g protein per meal. ${Math.round(glycemicRatio * 100)}% of these meals are steady energy. ${
-      qualityScore >= 85
-        ? 'Protein and energy look steady.'
-        : 'More protein, and pairing carbs with protein, raises this score.'
-    }`;
-  }
+  const totalMacroGrams = totalRangeProtein + totalRangeCarbs + totalRangeFat;
+  const shareOf = (part: number) => (totalMacroGrams > 0 ? Math.round((part / totalMacroGrams) * 100) : 0);
+  const proteinPct = shareOf(totalRangeProtein);
+  const carbsPct = shareOf(totalRangeCarbs);
+  const fatPct = shareOf(totalRangeFat);
 
   // Weekly Net Deficit & Fat Loss Projection Math (Active Logged Days Logic - prevents ghost fasting bug)
   const last7Days = getLastDays(7);
@@ -176,7 +169,23 @@ export default function InsightsScreen() {
   const netDeficitSoFar = targetForLoggedDays - actual7DayConsumed;
   const avgDailyDeficit = loggedDaysCount > 0 ? Math.round(netDeficitSoFar / loggedDaysCount) : 0;
   const projectedWeeklyDeficit = avgDailyDeficit * 7;
-  const projectedWeeklyFatLossKg = Math.max(0, Math.round((projectedWeeklyDeficit / 7700) * 100) / 100);
+  const useKg = goals.weight_unit === 'kg';
+  const projectedWeeklyWeightChange = Math.max(0, Math.round((projectedWeeklyDeficit / (useKg ? 7700 : 3500)) * 100) / 100);
+  const weightUnitLabel = useKg ? 'kg' : 'lbs';
+
+  const weekProtein = last7DaysMeals.reduce((acc, meal) => acc + (Number(meal.total_protein_g) || 0), 0);
+  const avgWeekProtein = loggedDaysCount > 0 ? weekProtein / loggedDaysCount : 0;
+  const proteinRatio = Math.min(1.5, avgWeekProtein / Math.max(1, goals.daily_protein_g || 140));
+  const proteinPts = last7DaysMeals.length > 0 ? Math.round((proteinRatio / 1.5) * 40) : 0;
+  const lowGlucoseMeals = last7DaysMeals.filter((meal) => meal.glucose_impact_score === 'LOW').length;
+  const steadyShare = last7DaysMeals.length > 0 ? lowGlucoseMeals / last7DaysMeals.length : 0;
+  const steadyPts = Math.round(steadyShare * 40);
+  const avgOil = last7DaysMeals.length > 0
+    ? last7DaysMeals.reduce((acc, meal) => acc + (Number(meal.estimated_oil_g) || 0), 0) / last7DaysMeals.length
+    : 0;
+  const oilPts = last7DaysMeals.length === 0 ? 0 : avgOil <= 12 ? 20 : avgOil <= 20 ? 12 : 5;
+  const qualityScore = Math.min(100, Math.max(0, proteinPts + steadyPts + oilPts));
+  const qualityBadge = qualityScore >= 85 ? 'Excellent' : qualityScore >= 70 ? 'Good' : 'Fair';
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: '#F8FAFC' }}>
@@ -188,7 +197,7 @@ export default function InsightsScreen() {
       {/* Unified Weekly Transformation Outlook Card */}
       <View style={styles.outlookCard}>
         <View style={styles.outlookHeader}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ flex: 1, minWidth: 160, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Award size={18} color="#4F46E5" />
             <Text style={styles.outlookTitle}>Weekly Transformation Outlook</Text>
           </View>
@@ -215,7 +224,7 @@ export default function InsightsScreen() {
               {loggedDaysCount === 0
                 ? '0 days logged'
                 : netDeficitSoFar >= 0
-                ? `~${projectedWeeklyFatLossKg} kg fat loss/wk`
+                ? `~${projectedWeeklyWeightChange} ${weightUnitLabel} fat loss/wk`
                 : 'Surplus pace'}
             </Text>
           </View>
@@ -225,11 +234,11 @@ export default function InsightsScreen() {
           {/* Metric 2: Clinical Quality Score */}
           <View style={styles.outlookMetricCol}>
             <Text style={styles.outlookMetricLabel}>Diet Quality Score</Text>
-            <Text style={[styles.outlookMetricVal, { color: qualityScore >= 70 ? '#059669' : '#D97706' }]}>
-              {rangeMeals.length > 0 ? `${qualityScore}/100` : '--/100'}
+            <Text style={[styles.outlookMetricVal, { color: qualityScore >= 70 && last7DaysMeals.length > 0 ? '#059669' : '#D97706' }]}>
+              {last7DaysMeals.length > 0 ? `${qualityScore}/100` : '--/100'}
             </Text>
-            <Text style={[styles.outlookMetricSub, { fontWeight: '800', color: qualityScore >= 70 ? '#059669' : '#D97706' }]}>
-              {rangeMeals.length > 0 ? qualityBadge : 'No Data'}
+            <Text style={[styles.outlookMetricSub, { fontWeight: '800', color: qualityScore >= 70 && last7DaysMeals.length > 0 ? '#059669' : '#D97706' }]}>
+              {last7DaysMeals.length > 0 ? qualityBadge : 'No meals'}
             </Text>
           </View>
         </View>
@@ -239,15 +248,15 @@ export default function InsightsScreen() {
           {loggedDaysCount === 0
             ? 'Log a meal to see this week’s calorie pace.'
             : netDeficitSoFar >= 0
-            ? `Meal balance for the last ${chartRange} days is ${qualityBadge} (${qualityScore}/100). The last ${loggedDaysCount} logged days are on pace for about ${projectedWeeklyFatLossKg} kg this week.`
-            : `The last ${loggedDaysCount} logged days are ${Math.abs(netDeficitSoFar)} kcal over the target. A smaller portion on the next meal brings the day back down.`}
+            ? `The last ${loggedDaysCount} logged days are ${Math.round(netDeficitSoFar)} kcal under your target. At that pace, 7 days would be about ${projectedWeeklyWeightChange} ${weightUnitLabel}.`
+            : `The last ${loggedDaysCount} logged days are ${Math.abs(Math.round(netDeficitSoFar))} kcal over your target.`}
         </Text>
 
         {realBankedCalories > 0 && (
           <View style={styles.deficitBankRow}>
             <View style={styles.bankPillUnified}>
               <Text style={styles.bankPillUnifiedText}>
-                🏦 +{realBankedCalories} kcal Flex Banked for Weekends
+                +{realBankedCalories} kcal unused from the last 6 days
               </Text>
             </View>
           </View>
@@ -275,8 +284,8 @@ export default function InsightsScreen() {
 
       {/* Dynamic Calorie Intake Bar Chart Card */}
       <View style={styles.card}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-          <View>
+        <View style={styles.chartHeader}>
+          <View style={{ flex: 1, minWidth: 140, marginRight: 8 }}>
             <Text style={styles.cardTitle}>📊 Calorie Intake Chart</Text>
             <Text style={styles.cardSubtitle}>Target: {goals.daily_calories} kcal/day</Text>
           </View>
@@ -340,7 +349,7 @@ export default function InsightsScreen() {
         {/* Legend */}
         <View style={styles.legendRow}>
           <View style={styles.legendDot} />
-          <Text style={styles.legendText}>Under target</Text>
+          <Text style={styles.legendText}>At or under target</Text>
           <View style={[styles.legendDot, { backgroundColor: '#EF4444', marginLeft: 14 }]} />
           <Text style={styles.legendText}>Over target</Text>
         </View>
@@ -353,8 +362,9 @@ export default function InsightsScreen() {
       <View style={styles.card}>
         <View style={styles.cardHeaderRow}>
           <ChartPie size={20} color="#4F46E5" />
-          <Text style={styles.cardTitle}>Average Macro Distribution ({chartRange}D)</Text>
+          <Text style={styles.cardTitle}>Average macros ({chartRange} days)</Text>
         </View>
+        <Text style={styles.cardSubtitle}>Grams are the average on days you logged. The percent is that group's share of protein, carbs, and fat. Fiber is not in that split.</Text>
 
         {rangeMeals.length === 0 ? (
           <Text style={styles.emptyCardText}>No meals logged in this {chartRange}-day window.</Text>
@@ -362,9 +372,9 @@ export default function InsightsScreen() {
           <>
             {/* Visual 3-Segment Progress Bar */}
             <View style={styles.macroSplitBar}>
-              <View style={[styles.macroSplitSegment, { flex: Math.max(1, proteinPct), backgroundColor: '#10B981', borderTopLeftRadius: 6, borderBottomLeftRadius: 6 }]} />
-              <View style={[styles.macroSplitSegment, { flex: Math.max(1, carbsPct), backgroundColor: '#F59E0B' }]} />
-              <View style={[styles.macroSplitSegment, { flex: Math.max(1, fatPct), backgroundColor: '#8B5CF6', borderTopRightRadius: 6, borderBottomRightRadius: 6 }]} />
+              <View style={[styles.macroSplitSegment, { flex: totalRangeProtein, backgroundColor: '#10B981', borderTopLeftRadius: 6, borderBottomLeftRadius: 6 }]} />
+              <View style={[styles.macroSplitSegment, { flex: totalRangeCarbs, backgroundColor: '#F59E0B' }]} />
+              <View style={[styles.macroSplitSegment, { flex: totalRangeFat, backgroundColor: '#8B5CF6', borderTopRightRadius: 6, borderBottomRightRadius: 6 }]} />
             </View>
 
             {/* 3 Macro Summary Boxes */}
@@ -374,7 +384,7 @@ export default function InsightsScreen() {
                   <View style={[styles.dot, { backgroundColor: '#10B981' }]} />
                   <Text style={[styles.macroBoxTitle, { color: '#047857' }]}>Protein</Text>
                 </View>
-                <Text style={styles.macroBoxVal}>{avgDailyProtein}g <Text style={styles.macroBoxUnit}>/day</Text></Text>
+                <Text style={styles.macroBoxVal}>{avgDailyProtein}g <Text style={styles.macroBoxUnit}>/logged day</Text></Text>
                 <Text style={styles.macroBoxSub}>{proteinPct}% • Goal {goals.daily_protein_g}g</Text>
               </View>
 
@@ -383,7 +393,7 @@ export default function InsightsScreen() {
                   <View style={[styles.dot, { backgroundColor: '#F59E0B' }]} />
                   <Text style={[styles.macroBoxTitle, { color: '#B45309' }]}>Carbs</Text>
                 </View>
-                <Text style={styles.macroBoxVal}>{avgDailyCarbs}g <Text style={styles.macroBoxUnit}>/day</Text></Text>
+                <Text style={styles.macroBoxVal}>{avgDailyCarbs}g <Text style={styles.macroBoxUnit}>/logged day</Text></Text>
                 <Text style={styles.macroBoxSub}>{carbsPct}% • Goal {goals.daily_carbs_g}g</Text>
               </View>
 
@@ -392,9 +402,20 @@ export default function InsightsScreen() {
                   <View style={[styles.dot, { backgroundColor: '#8B5CF6' }]} />
                   <Text style={[styles.macroBoxTitle, { color: '#6D28D9' }]}>Fat</Text>
                 </View>
-                <Text style={styles.macroBoxVal}>{avgDailyFat}g <Text style={styles.macroBoxUnit}>/day</Text></Text>
+                <Text style={styles.macroBoxVal}>{avgDailyFat}g <Text style={styles.macroBoxUnit}>/logged day</Text></Text>
                 <Text style={styles.macroBoxSub}>{fatPct}% • Goal {goals.daily_fat_g}g</Text>
               </View>
+
+              {avgDailyFiber !== null ? (
+                <View style={[styles.macroBox, { backgroundColor: '#F0FDFA', borderColor: '#99F6E4' }]}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                    <View style={[styles.dot, { backgroundColor: '#0F766E' }]} />
+                    <Text style={[styles.macroBoxTitle, { color: '#0F766E' }]}>Fiber</Text>
+                  </View>
+                  <Text style={styles.macroBoxVal}>{avgDailyFiber}g <Text style={styles.macroBoxUnit}>/day</Text></Text>
+                  <Text style={styles.macroBoxSub}>Days where every meal has fiber</Text>
+                </View>
+              ) : null}
             </View>
           </>
         )}
@@ -406,18 +427,20 @@ export default function InsightsScreen() {
           <FileText size={24} color="#4F46E5" />
           <View style={{ flex: 1, marginLeft: 12 }}>
             <Text style={styles.exportTitle}>Export Health Report</Text>
-            <Text style={styles.exportDesc}>Generate a PDF or CSV summary for your doctor or coach.</Text>
+            <Text style={styles.exportDesc}>PDF and CSV need the 7-day trial or a paid plan. Both open the share sheet.</Text>
           </View>
         </View>
         <View style={styles.exportBtnRow}>
           <TouchableOpacity style={styles.pdfBtn} onPress={handleExportPDF} disabled={exporting} activeOpacity={0.85}>
             <Download size={16} color="#FFF" style={{ marginRight: 6 }} />
-            <Text style={styles.pdfBtnText}>
+            <Text style={styles.pdfBtnText} numberOfLines={2}>
               {profile?.is_pro_subscriber ? 'Export PDF' : pricingConfig.pdf_export_lock_notice || '🔒 Export PDF (Pro)'}
             </Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.csvBtn} onPress={handleExportCSV} disabled={exporting} activeOpacity={0.85}>
-            <Text style={styles.csvBtnText}>Export CSV</Text>
+            <Text style={styles.csvBtnText} numberOfLines={2}>
+              {profile?.is_pro_subscriber ? 'Export CSV' : pricingConfig.csv_export_lock_notice || '🔒 Export CSV (Pro)'}
+            </Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -430,7 +453,7 @@ export default function InsightsScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F8FAFC' },
-  contentContainer: { padding: 20, paddingTop: 12, paddingBottom: 100 },
+  contentContainer: { padding: 20, paddingTop: 12, paddingBottom: 140 },
   screenTitle: { fontSize: 26, fontWeight: '900', color: '#0F172A' },
   screenSubtitle: {
     fontSize: 13,
@@ -452,11 +475,15 @@ const styles = StyleSheet.create({
   },
   outlookHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 8,
     marginBottom: 14,
   },
   outlookTitle: {
+    flex: 1,
+    flexShrink: 1,
     fontSize: 14,
     fontWeight: '900',
     color: '#0F172A',
@@ -506,17 +533,20 @@ const styles = StyleSheet.create({
     color: '#64748B',
     marginBottom: 2,
     textTransform: 'uppercase',
+    textAlign: 'center',
   },
   outlookMetricVal: {
     fontSize: 18,
     fontWeight: '900',
     color: '#0F172A',
+    textAlign: 'center',
   },
   outlookMetricSub: {
     fontSize: 11,
     color: '#64748B',
     marginTop: 2,
     fontWeight: '700',
+    textAlign: 'center',
   },
   outlookDivider: {
     width: 1,
@@ -596,7 +626,15 @@ const styles = StyleSheet.create({
     marginBottom: 16, borderWidth: 1.5, borderColor: '#CBD5E1',
   },
   cardHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 },
-  cardTitle: { fontSize: 16, fontWeight: '800', color: '#0F172A' },
+  chartHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 12,
+  },
+  cardTitle: { fontSize: 16, fontWeight: '800', color: '#0F172A', flexShrink: 1 },
   cardSubtitle: { fontSize: 12, color: '#94A3B8' },
 
   rangePillRow: {
@@ -657,10 +695,12 @@ const styles = StyleSheet.create({
   },
   macroBoxesRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
   },
   macroBox: {
-    flex: 1,
+    flexBasis: '47%',
+    flexGrow: 1,
     borderRadius: 14,
     borderWidth: 1.5,
     padding: 10,
@@ -701,14 +741,14 @@ const styles = StyleSheet.create({
   exportDesc: { fontSize: 12, color: '#4338CA', marginTop: 2, lineHeight: 16 },
   exportBtnRow: { flexDirection: 'row', gap: 10 },
   pdfBtn: {
-    flex: 2, backgroundColor: '#4F46E5', paddingVertical: 14,
+    flex: 1, backgroundColor: '#4F46E5', paddingVertical: 14, paddingHorizontal: 10,
     borderRadius: 12, alignItems: 'center', justifyContent: 'center', flexDirection: 'row',
   },
-  pdfBtnText: { fontSize: 14, fontWeight: '800', color: '#FFFFFF' },
+  pdfBtnText: { flexShrink: 1, fontSize: 13, fontWeight: '800', color: '#FFFFFF', textAlign: 'center' },
   csvBtn: {
-    flex: 1, backgroundColor: '#FFFFFF', paddingVertical: 14,
+    flex: 1, backgroundColor: '#FFFFFF', paddingVertical: 14, paddingHorizontal: 10,
     borderRadius: 12, alignItems: 'center', justifyContent: 'center',
     borderWidth: 1, borderColor: '#C7D2FE',
   },
-  csvBtnText: { fontSize: 14, fontWeight: '800', color: '#4F46E5' },
+  csvBtnText: { flexShrink: 1, fontSize: 13, fontWeight: '800', color: '#4F46E5', textAlign: 'center' },
 });

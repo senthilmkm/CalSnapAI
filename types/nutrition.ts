@@ -9,6 +9,7 @@ export interface StapleItem {
   protein_g: number;
   carbs_g: number;
   fat_g: number;
+  fiber_g?: number;
   meal_type: 'Breakfast' | 'Lunch' | 'Dinner' | 'Snack';
 }
 
@@ -20,6 +21,7 @@ export interface FoodItem {
   protein_g: number;
   carbs_g: number;
   fat_g: number;
+  fiber_g?: number;
 }
 
 export type MealSource = 'camera' | 'barcode' | 'quick_add' | 'manual';
@@ -39,6 +41,7 @@ export interface MealRecord {
   total_protein_g: number;
   total_carbs_g: number;
   total_fat_g: number;
+  total_fiber_g?: number;
   glucose_impact_score: GlucoseImpact;
   energy_crash_risk: EnergyCrashRisk;
   ai_tip: string;
@@ -114,10 +117,11 @@ export interface BarcodeProduct {
   barcode: string;
   product_name: string;
   brand: string;
-  calories: number;
-  protein_g: number;
-  carbs_g: number;
-  fat_g: number;
+  calories: number | null;
+  protein_g: number | null;
+  carbs_g: number | null;
+  fat_g: number | null;
+  fiber_g?: number;
   serving_size: string;
   image_url?: string;
   is_fallback: boolean;

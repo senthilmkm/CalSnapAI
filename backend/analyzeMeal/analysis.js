@@ -8,11 +8,12 @@ function buildMealPrompt(voice, preset) {
   const style = typeof preset === "string" && preset.trim() ? preset.trim() : "Standard";
   return [
     "You are CalSnap AI. Identify the meal in this photo and estimate an adult serving.",
-    `Voice note: "${note}". Cuisine: "${style}".`,
+    `Note: "${note}". Cuisine: "${style}".`,
     "List each visible food with a realistic gram weight.",
     "Item calories and fat are the food only. Put cooking oil only in estimated_oil_g, never inside item fat or item calories.",
     "Raw fruit, salad, vegetables, boiled eggs, drinks, and packaged snacks have 0g oil. Cooked dishes put hidden oil in estimated_oil_g.",
     "total_calories must match protein_g*4 + carbs_g*4 + fat_g*9 for the food, without the cooking oil.",
+    "Each food has fiber_g in grams. total_fiber_g is the sum of those foods. Do not add fiber to calories, fat, or oil.",
     "glucose_impact_score is LOW, MEDIUM, or HIGH.",
     "energy_crash_risk is VERY_LOW, LOW, MEDIUM, or HIGH.",
     "ai_tip is one short sentence about this meal.",

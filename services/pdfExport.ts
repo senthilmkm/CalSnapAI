@@ -2,6 +2,7 @@ import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { File, Paths } from 'expo-file-system';
 import { MealRecord, UserGoals } from '../types/nutrition';
+import { averagesForReport } from './reportMath';
 
 /**
  * Sanitizes raw string input to prevent HTML injection vulnerabilities in PDF templates.
@@ -18,10 +19,7 @@ function escapeHtml(unsafeStr: string): string {
 
 export async function exportNutritionPDFReport(meals: MealRecord[], goals: UserGoals): Promise<void> {
   try {
-    const totalCals = meals.reduce((acc, m) => acc + (Number(m.total_calories) || 0), 0);
-    const totalProtein = meals.reduce((acc, m) => acc + (Number(m.total_protein_g) || 0), 0);
-    const avgCals = meals.length ? Math.round(totalCals / meals.length) : 0;
-    const avgProtein = meals.length ? Math.round(totalProtein / meals.length) : 0;
+    const { avgCalories: avgCals, avgProtein, avgFiber } = averagesForReport(meals);
 
     const mealRowsHtml = meals
       .map(
@@ -33,6 +31,7 @@ export async function exportNutritionPDFReport(meals: MealRecord[], goals: UserG
         <td style="padding: 10px; border-bottom: 1px solid #E2E8F0; text-align: center;">${m.total_protein_g}g</td>
         <td style="padding: 10px; border-bottom: 1px solid #E2E8F0; text-align: center;">${m.total_carbs_g}g</td>
         <td style="padding: 10px; border-bottom: 1px solid #E2E8F0; text-align: center;">${m.total_fat_g}g</td>
+        <td style="padding: 10px; border-bottom: 1px solid #E2E8F0; text-align: center;">${typeof m.total_fiber_g === 'number' ? `${m.total_fiber_g}g` : ''}</td>
         <td style="padding: 10px; border-bottom: 1px solid #E2E8F0; text-align: center;">${m.estimated_oil_g}g</td>
       </tr>
     `
@@ -75,11 +74,15 @@ export async function exportNutritionPDFReport(meals: MealRecord[], goals: UserG
             </div>
             <div class="stat-card">
               <div class="stat-value">${avgCals} kcal</div>
-              <div class="stat-label">Avg Daily Calories</div>
+              <div class="stat-label">Calories / logged day</div>
             </div>
             <div class="stat-card">
               <div class="stat-value">${avgProtein}g</div>
-              <div class="stat-label">Avg Daily Protein</div>
+              <div class="stat-label">Protein / logged day</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-value">${avgFiber === null ? '—' : `${avgFiber}g`}</div>
+              <div class="stat-label">Avg Fiber / Meal</div>
             </div>
             <div class="stat-card">
               <div class="stat-value">${goals.daily_calories} kcal</div>
@@ -97,11 +100,12 @@ export async function exportNutritionPDFReport(meals: MealRecord[], goals: UserG
                 <th style="text-align: center;">Protein</th>
                 <th style="text-align: center;">Carbs</th>
                 <th style="text-align: center;">Fat</th>
+                <th style="text-align: center;">Fiber</th>
                 <th style="text-align: center;">Oil (g)</th>
               </tr>
             </thead>
             <tbody>
-              ${mealRowsHtml || '<tr><td colspan="7" style="text-align:center; padding:20px; color:#94A3B8;">No meals logged yet.</td></tr>'}
+              ${mealRowsHtml || '<tr><td colspan="8" style="text-align:center; padding:20px; color:#94A3B8;">No meals logged yet.</td></tr>'}
             </tbody>
           </table>
 
@@ -128,13 +132,14 @@ export async function exportNutritionPDFReport(meals: MealRecord[], goals: UserG
 
 export async function exportNutritionCSVReport(meals: MealRecord[]): Promise<void> {
   try {
-    const headers = 'Date,Time,Meal Type,Dish Name,Calories,Protein(g),Carbs(g),Fat(g),Oil(g),Glucose Impact\n';
+    const headers = 'Date,Time,Meal Type,Dish Name,Calories,Protein(g),Carbs(g),Fat(g),Fiber(g),Oil(g),Glucose Impact\n';
     const rows = meals
       .map((m) => {
         const dateStr = new Date(m.timestamp).toLocaleDateString();
         const timeStr = new Date(m.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         const cleanDish = (m.dish_name || '').replace(/"/g, '""');
-        return `"${dateStr}","${timeStr}","${m.meal_type}","${cleanDish}",${m.total_calories},${m.total_protein_g},${m.total_carbs_g},${m.total_fat_g},${m.estimated_oil_g},"${m.glucose_impact_score}"`;
+        const fiberCell = typeof m.total_fiber_g === 'number' ? m.total_fiber_g : '';
+        return `"${dateStr}","${timeStr}","${m.meal_type}","${cleanDish}",${m.total_calories},${m.total_protein_g},${m.total_carbs_g},${m.total_fat_g},${fiberCell},${m.estimated_oil_g},"${m.glucose_impact_score}"`;
       })
       .join('\n');
 

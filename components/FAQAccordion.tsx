@@ -9,48 +9,56 @@ interface FAQItem {
 
 const FAQS: FAQItem[] = [
   {
-    question: "How accurate is CalSnap AI's calorie estimation?",
-    answer: "CalSnap AI uses Google's multimodal Gemini 2.0 Flash API to recognize food items and recipes zero-shot. In addition, our live Portion and Cooking Oil sliders let you fine-tune the meal in 1 swipe for 100% precision.",
+    question: "How close is the calorie estimate?",
+    answer: "A photo estimates the foods, calories, protein, carbs, fat, and fiber. It is not a lab result. On Today, open the meal and adjust the portion or the cooking oil if the plate was bigger or cooked with more oil.",
   },
   {
-    question: "How does Scale Weight & BMR/TDEE Sync work?",
-    answer: "Logging your daily scale weight on the Home tab updates your profile and automatically recalculates your Mifflin-St Jeor BMR and TDEE calorie targets, keeping your daily goals mathematically precise as your weight changes.",
+    question: "What happens when I log my weight?",
+    answer: "Choose Pounds (lbs) or Kilograms (kg) in Settings under Units & Fasting Schedule. Today, the weight log, Insights, and your goal use that unit. Logging a weight updates your profile. Your daily calorie target stays as you set it.",
   },
   {
-    question: "How does the Intermittent Fasting Timer work?",
-    answer: "Tap the Fasting Timer card on the Home tab to start or end your fast. Supports 16:8, 14:10, and 18:6 protocols with real-time elapsed time tracking and eating window alerts.",
+    question: "How does the fasting timer work?",
+    answer: "On Today, tap Staples, Quick Add, fasting. Then tap Fasting to start or stop, and tap the plan next to it to choose 16:8, 14:10, or 18:6. You can also set that plan in Settings. While a fast is running, the timer shows how long it has been going. Fasting does not change your calorie target.",
   },
   {
-    question: "What is 3s Quick Add for manual calorie logging?",
-    answer: "3s Quick Add lets you log calories and macros instantly with 1-tap preset chips (200, 350, 500, 750 cal) or custom inputs without taking a photo or scanning a barcode.",
+    question: "What is Quick Add?",
+    answer: "Quick Add lets you type a meal without a photo or a barcode. You can tap 200, 350, 500, or 750 calories, or type your own. Protein, carbs, fat, and fiber are optional. A blank fiber field is saved as 0 g.",
   },
   {
-    question: "What is Weekly Calorie Banking?",
-    answer: "Calorie Banking lets you save 150-300 kcal on weekdays so you can enjoy weekend flex dining with zero guilt and without ruining your calorie deficit or streak.",
+    question: "What is weekly calorie banking?",
+    answer: "Today and Insights add up unused calories from the previous 6 days. A day counts only when it has a meal and that meal total is under your calorie target. The bank is a number you can read. It does not change your daily target, and it does not protect your streak.",
   },
   {
-    question: "Does CalSnap AI work for regional or home-cooked dishes?",
-    answer: "Yes! CalSnap AI is trained on global food datasets (Indian, East Asian, Middle Eastern, Latin American, European, African) and accounts for home-style cooking oils, ghee, and spices.",
+    question: "What can I do before the trial?",
+    answer: "One food photo, from the camera or Photo Library, is saved on this phone. A failed reading does not use it. The next photo, a barcode, Quick Add, or a staple starts a 7-day free trial. Water, weight, and fasting do not need the trial. You pay nothing on the day the trial starts.",
   },
   {
-    question: "What happens if a barcode scan has incomplete nutrition info?",
-    answer: "If a scanned product has missing data on public databases, CalSnap AI opens an inline Quick-Editor allowing you to type the serving calorie value directly and log it in 1 tap.",
+    question: "Can I add a voice note?",
+    answer: "No. The app does not record audio. On Snap & Log, tap Add a note under Photo Library and Scan Barcode, before a camera photo or a Photo Library photo. That typed note is sent with the photo. A barcode scan does not use it. After the meal is saved, a new note does not change it.",
   },
   {
-    question: "How does Streak Protection work when I miss a day?",
-    answer: "If you miss logging for 1 day, CalSnap AI automatically consumes 1 Streak Freeze to protect your streak count and displays a celebratory protection banner.",
+    question: "Can I set a cuisine?",
+    answer: "Yes. In Settings, choose Standard, Indian Homestyle, East Asian, Middle Eastern, or Latin American. The next photo uses that choice. You can still adjust the cooking oil on the meal.",
   },
   {
-    question: "How is my photo data & privacy protected?",
-    answer: "Photos are processed via secure serverless edge functions for nutrition calculation only. We never sell, store, or share your food photos or personal health data with third parties.",
+    question: "What if a barcode is missing details?",
+    answer: "You can type the calories on the barcode screen before you log it. Fiber is shown when the package lists it. If the package has no fiber, that meal is 0 g.",
   },
   {
-    question: "How do I export my data for my doctor or coach?",
-    answer: "Navigate to the Insights tab and tap 'Export PDF Report' or 'Export CSV' to generate a shareable document via the native iOS share sheet.",
+    question: "What happens if I miss a day?",
+    answer: "You start with 1 streak freeze. The next time you log after a missed day, that freeze is used and the streak continues. If no freeze is left, the streak starts again at 1.",
   },
   {
-    question: "How do I manage or cancel my subscription?",
-    answer: "Tap 'Manage Subscription' in the Settings tab to open your official Apple ID subscription settings on iOS. You can cancel anytime in 1 tap.",
+    question: "Where do my photos go?",
+    answer: "A food photo is sent to Google only to estimate that meal, after you allow it in Settings under Account & Security. The saved meal and photo stay on this phone. They are not sold.",
+  },
+  {
+    question: "How do I export my meals?",
+    answer: "Open Insights. Export PDF and Export CSV need the 7-day trial or a paid plan. Either one opens the iPhone share sheet. A meal with no fiber leaves that column blank.",
+  },
+  {
+    question: "How do I cancel?",
+    answer: "In Settings, under Subscription Plan, a Pro member taps Manage Subscription. That opens your Apple subscriptions, where you can cancel. You can also open the iPhone Settings app, tap your name, then Subscriptions.",
   },
 ];
 

@@ -1,92 +1,14 @@
 import { BarcodeProduct } from '../types/nutrition';
-
-// Offline smart fallbacks catalog keyed or indexed by barcode hash
-const FALLBACK_PRODUCTS: Omit<BarcodeProduct, 'barcode' | 'is_fallback'>[] = [
-  {
-    product_name: 'Chobani Plain Non-Fat Greek Yogurt',
-    brand: 'Chobani',
-    calories: 120,
-    protein_g: 16,
-    carbs_g: 6,
-    fat_g: 0,
-    serving_size: '170g (1 cup)',
-    image_url: 'https://images.openfoodfacts.org/images/products/007/394/800/0138/front_en.3.400.jpg',
-  },
-  {
-    product_name: 'Quest Protein Bar - Chocolate Chip Cookie Dough',
-    brand: 'Quest Nutrition',
-    calories: 200,
-    protein_g: 21,
-    carbs_g: 22,
-    fat_g: 7,
-    serving_size: '60g bar',
-    image_url: 'https://images.openfoodfacts.org/images/products/088/884/900/0014/front_en.3.400.jpg',
-  },
-  {
-    product_name: 'Almond Breeze Unsweetened Vanilla Almondmilk',
-    brand: 'Blue Diamond',
-    calories: 30,
-    protein_g: 1,
-    carbs_g: 1,
-    fat_g: 2.5,
-    serving_size: '240ml (1 cup)',
-    image_url: 'https://images.openfoodfacts.org/images/products/004/157/005/3757/front_en.3.400.jpg',
-  },
-  {
-    product_name: 'KIND Dark Chocolate Nuts & Sea Salt Bar',
-    brand: 'KIND Snacks',
-    calories: 200,
-    protein_g: 6,
-    carbs_g: 16,
-    fat_g: 15,
-    serving_size: '40g bar',
-  },
-  {
-    product_name: 'Quaker Whole Grain Rolled Oats',
-    brand: 'Quaker',
-    calories: 150,
-    protein_g: 5,
-    carbs_g: 27,
-    fat_g: 3,
-    serving_size: '40g (1/2 cup)',
-  },
-];
-
-/**
- * Deterministically generates or returns an offline fallback product for testing.
- */
-export function getOfflineFallbackProduct(barcode: string): BarcodeProduct {
-  // Numeric hash of the barcode string
-  let numHash = 0;
-  for (let i = 0; i < barcode.length; i++) {
-    numHash = (numHash << 5) - numHash + barcode.charCodeAt(i);
-    numHash |= 0;
-  }
-  const index = Math.abs(numHash) % FALLBACK_PRODUCTS.length;
-  const base = FALLBACK_PRODUCTS[index];
-
-  return {
-    barcode,
-    product_name: base.product_name,
-    brand: base.brand,
-    calories: base.calories,
-    protein_g: base.protein_g,
-    carbs_g: base.carbs_g,
-    fat_g: base.fat_g,
-    serving_size: base.serving_size,
-    image_url: base.image_url,
-    is_fallback: true,
-  };
-}
+import { nutritionFromLabel, unresolvedPackage } from './labelNutrition';
 
 /**
  * Fetches product nutrition data from OpenFoodFacts API with 4-second timeout.
- * Automatically switches to smart offline fallback if network fails or barcode is not found.
+ * A failed lookup returns an empty package so the person can type the calories.
  */
 export async function fetchProductByBarcode(barcode: string): Promise<BarcodeProduct> {
   const cleanBarcode = barcode.trim();
   if (!cleanBarcode) {
-    return getOfflineFallbackProduct('00000000');
+    return unresolvedPackage(cleanBarcode);
   }
 
   const controller = new AbortController();
@@ -107,13 +29,13 @@ export async function fetchProductByBarcode(barcode: string): Promise<BarcodePro
     clearTimeout(timeoutId);
 
     if (!response.ok) {
-      return getOfflineFallbackProduct(cleanBarcode);
+      return unresolvedPackage(cleanBarcode);
     }
 
     const data = await response.json();
 
     if (data.status !== 1 || !data.product) {
-      return getOfflineFallbackProduct(cleanBarcode);
+      return unresolvedPackage(cleanBarcode);
     }
 
     const product = data.product;
@@ -142,12 +64,20 @@ export async function fetchProductByBarcode(barcode: string): Promise<BarcodePro
       parseNum(nutriments['fat_100g']) ??
       parseNum(nutriments['fat']);
 
-    const isIncomplete = calValue === null || proteinValue === null;
+    const fiberValue = parseNum(nutriments['fiber_serving']) ??
+      parseNum(nutriments['fiber_100g']) ??
+      parseNum(nutriments['fiber']) ??
+      parseNum(nutriments['fibres_serving']) ??
+      parseNum(nutriments['fibres_100g']);
 
-    const calories = Math.max(0, Math.round(calValue ?? 180));
-    const protein_g = Math.max(0, Math.round(proteinValue ?? 10));
-    const carbs_g = Math.max(0, Math.round(carbsValue ?? 20));
-    const fat_g = Math.max(0, Math.round(fatValue ?? 5));
+    const label = nutritionFromLabel({
+      calories: calValue,
+      protein: proteinValue,
+      carbs: carbsValue,
+      fat: fatValue,
+      fiber: fiberValue,
+    });
+    const { calories, protein_g, carbs_g, fat_g, fiber_g, is_incomplete: isIncomplete } = label;
 
     const product_name =
       product.product_name ||
@@ -168,6 +98,7 @@ export async function fetchProductByBarcode(barcode: string): Promise<BarcodePro
       protein_g,
       carbs_g,
       fat_g,
+      fiber_g,
       serving_size,
       image_url,
       is_fallback: false,
@@ -175,6 +106,6 @@ export async function fetchProductByBarcode(barcode: string): Promise<BarcodePro
     };
   } catch (error) {
     clearTimeout(timeoutId);
-    return getOfflineFallbackProduct(cleanBarcode);
+    return unresolvedPackage(cleanBarcode);
   }
 }

@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, Modal, TouchableOpacity, ScrollView, StyleSheet, Linking, Alert } from 'react-native';
-import { ShieldCheck, Cpu, Camera, Mic, FileText, Lock, ExternalLink, CheckCircle2, X } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ShieldCheck, Cpu, Camera, StickyNote, FileText, Lock, ExternalLink, CheckCircle2, X } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 
 interface AIDataConsentModalProps {
@@ -12,6 +13,7 @@ interface AIDataConsentModalProps {
 const PRIVACY_POLICY_URL = 'https://senthilmkm.github.io/CalSnapAI/privacy.html';
 
 export const AIDataConsentModal: React.FC<AIDataConsentModalProps> = ({ visible, onAgree, onDecline }) => {
+  const insets = useSafeAreaInsets();
   const handleOpenPrivacyPolicy = async () => {
     try {
       const supported = await Linking.canOpenURL(PRIVACY_POLICY_URL);
@@ -39,7 +41,7 @@ export const AIDataConsentModal: React.FC<AIDataConsentModalProps> = ({ visible,
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onDecline}>
       <View style={styles.container}>
         {/* Header Bar */}
-        <View style={styles.topHeader}>
+        <View style={[styles.topHeader, { paddingTop: insets.top + 12 }]}>
           <View style={styles.badge}>
             <ShieldCheck size={16} color="#4F46E5" />
             <Text style={styles.badgeText}>Data Privacy & Protection</Text>
@@ -75,10 +77,10 @@ export const AIDataConsentModal: React.FC<AIDataConsentModalProps> = ({ visible,
               </View>
             </View>
             <View style={styles.dataItem}>
-              <Mic size={16} color="#F59E0B" style={styles.itemIcon} />
+              <StickyNote size={16} color="#F59E0B" style={styles.itemIcon} />
               <View style={styles.itemTextGroup}>
-                <Text style={styles.itemTitle}>Voice Transcripts & Audio Notes</Text>
-                <Text style={styles.itemSub}>Spoken meal descriptions recorded for quick logging.</Text>
+                <Text style={styles.itemTitle}>Typed meal note</Text>
+                <Text style={styles.itemSub}>A note you type before a camera or Photo Library photo, such as cooked in olive oil or half the plate. A barcode scan does not use it.</Text>
               </View>
             </View>
             <View style={styles.dataItem}>
@@ -97,7 +99,7 @@ export const AIDataConsentModal: React.FC<AIDataConsentModalProps> = ({ visible,
               <Text style={styles.cardTitle}>2. Third-Party AI Provider</Text>
             </View>
             <Text style={styles.cardText}>
-              Your data is transmitted securely to <Text style={styles.boldText}>Google Gemini AI</Text> (via encrypted HTTPS endpoints) to recognize ingredients, estimate weight, and compute calories & macro values.
+              Your photo is sent securely to <Text style={styles.boldText}>Google Gemini AI</Text> to name the foods and estimate calories, protein, carbs, fat, and fiber.
             </Text>
           </View>
 
@@ -156,6 +158,9 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
   },
   badge: {
+    flex: 1,
+    flexShrink: 1,
+    marginRight: 8,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#EEF2FF',
@@ -167,6 +172,7 @@ const styles = StyleSheet.create({
     borderColor: '#C7D2FE',
   },
   badgeText: {
+    flexShrink: 1,
     fontSize: 12,
     fontWeight: '800',
     color: '#4F46E5',

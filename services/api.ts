@@ -38,6 +38,8 @@ function resolveBaseNutrition(raw: any) {
     const p = Math.max(0, Number(it?.protein_g) || 0);
     const c = Math.max(0, Number(it?.carbs_g) || 0);
     const f = Math.max(0, Number(it?.fat_g) || 0);
+    const fiberKnown = it?.fiber_g != null && Number.isFinite(Number(it.fiber_g));
+    const fiber = fiberKnown ? Math.max(0, Number(it.fiber_g)) : 0;
     const macroCals = Math.round(p * 4 + c * 4 + f * 9);
     let cals = Math.max(0, Math.round(Number(it?.calories) || 0));
     if (macroCals >= 10 && (cals <= 0 || cals < macroCals * 0.5)) {
@@ -50,6 +52,7 @@ function resolveBaseNutrition(raw: any) {
       protein_g: p,
       carbs_g: c,
       fat_g: f,
+      ...(fiberKnown ? { fiber_g: Number(fiber.toFixed(1)) } : {}),
     };
   });
 
@@ -57,11 +60,14 @@ function resolveBaseNutrition(raw: any) {
   const sumProtein = items.reduce((acc: number, it: any) => acc + it.protein_g, 0);
   const sumCarbs = items.reduce((acc: number, it: any) => acc + it.carbs_g, 0);
   const sumFat = items.reduce((acc: number, it: any) => acc + it.fat_g, 0);
+  const sumFiber = items.reduce((acc: number, it: any) => acc + (Number(it.fiber_g) || 0), 0);
 
   const rawTotalCals = Math.max(0, Math.round(Number(raw?.total_calories) || 0));
   const rawTotalProtein = Math.max(0, Number(raw?.total_protein_g) || 0);
   const rawTotalCarbs = Math.max(0, Number(raw?.total_carbs_g) || 0);
   const rawTotalFat = Math.max(0, Number(raw?.total_fat_g) || 0);
+  const fiberReported = raw?.total_fiber_g != null || rawItems.some((it: any) => it && it.fiber_g != null);
+  const rawTotalFiber = Math.max(0, Number(raw?.total_fiber_g) || 0);
   const rawMacroCals = Math.round(rawTotalProtein * 4 + rawTotalCarbs * 4 + rawTotalFat * 9);
   const bestRawTotalCals = rawTotalCals > 0 ? rawTotalCals : rawMacroCals;
 
@@ -74,6 +80,7 @@ function resolveBaseNutrition(raw: any) {
   const baseProtein = itemsUsable ? sumProtein : rawTotalProtein > 0 ? rawTotalProtein : sumProtein;
   const baseCarbs = itemsUsable ? sumCarbs : rawTotalCarbs > 0 ? rawTotalCarbs : sumCarbs;
   const baseFat = itemsUsable ? sumFat : rawTotalFat > 0 ? rawTotalFat : sumFat;
+  const baseFiber = fiberReported ? (itemsUsable ? sumFiber : rawTotalFiber > 0 ? rawTotalFiber : sumFiber) : undefined;
 
   const totalMacroCals = Math.round(baseProtein * 4 + baseCarbs * 4 + baseFat * 9);
   if (totalMacroCals > 0 && (baseCals <= 0 || baseCals < totalMacroCals * 0.5)) {
@@ -88,6 +95,7 @@ function resolveBaseNutrition(raw: any) {
         protein_g: baseProtein,
         carbs_g: baseCarbs,
         fat_g: baseFat,
+        ...(typeof baseFiber === 'number' ? { fiber_g: Number(baseFiber.toFixed(1)) } : {}),
       };
     } else {
       items = [
@@ -99,12 +107,13 @@ function resolveBaseNutrition(raw: any) {
           protein_g: baseProtein,
           carbs_g: baseCarbs,
           fat_g: baseFat,
+          ...(typeof baseFiber === 'number' ? { fiber_g: Number(baseFiber.toFixed(1)) } : {}),
         },
       ];
     }
   }
 
-  return { items, baseCals, baseProtein, baseCarbs, baseFat };
+  return { items, baseCals, baseProtein, baseCarbs, baseFat, baseFiber };
 }
 
 export async function analyzeMealImage(params: AnalyzeMealParams): Promise<Omit<MealRecord, 'id' | 'timestamp'>> {
@@ -162,7 +171,7 @@ export async function analyzeMealImage(params: AnalyzeMealParams): Promise<Omit<
     }
 
     const meal = outcome.data;
-    const { items, baseCals, baseProtein, baseCarbs, baseFat } = resolveBaseNutrition(meal);
+    const { items, baseCals, baseProtein, baseCarbs, baseFat, baseFiber } = resolveBaseNutrition(meal);
     const plated = totalsWithOil(baseCals, baseFat, cookingOilGrams(meal.estimated_oil_g, params.cookingStyle));
 
     return {
@@ -175,6 +184,7 @@ export async function analyzeMealImage(params: AnalyzeMealParams): Promise<Omit<
       total_protein_g: Number(baseProtein.toFixed(1)),
       total_carbs_g: Number(baseCarbs.toFixed(1)),
       total_fat_g: plated.totalFat,
+      ...(typeof baseFiber === 'number' ? { total_fiber_g: Number(baseFiber.toFixed(1)) } : {}),
       glucose_impact_score: meal.glucose_impact_score || 'LOW',
       energy_crash_risk: meal.energy_crash_risk || 'VERY_LOW',
       ai_tip: meal.ai_tip || 'Balanced nutrition profile.',
@@ -317,11 +327,13 @@ export async function analyzeWithGeminiVision(
 
 5. CULTURAL CUISINE CONTEXT:
    - Regional Preference: "${culturalPreset || 'Standard'}".
-   - Voice Note / User Context: "${voiceTranscript || 'None'}".
+   - Typed note: "${voiceTranscript || 'None'}".
 
 6. METABOLIC FORECASTING:
    - Assess glucose_impact_score ('LOW' | 'MEDIUM' | 'HIGH').
    - Assess energy_crash_risk ('VERY_LOW' | 'LOW' | 'MEDIUM' | 'HIGH').
+
+Include fiber_g on every food and total_fiber_g for the meal. Do not add fiber to calories, fat, or oil.
 
 --- OUTPUT FORMAT ---
 Return ONLY a valid, parseable JSON object with NO markdown formatting or text surrounding it, matching this exact schema:
@@ -335,7 +347,8 @@ Return ONLY a valid, parseable JSON object with NO markdown formatting or text s
       "calories": 105,
       "protein_g": 1.3,
       "carbs_g": 27.0,
-      "fat_g": 0.3
+      "fat_g": 0.3,
+      "fiber_g": 3.1
     }
   ],
   "estimated_oil_g": 0,
@@ -343,6 +356,7 @@ Return ONLY a valid, parseable JSON object with NO markdown formatting or text s
   "total_protein_g": 1.3,
   "total_carbs_g": 27.0,
   "total_fat_g": 0.3,
+  "total_fiber_g": 3.1,
   "glucose_impact_score": "LOW",
   "energy_crash_risk": "VERY_LOW",
   "ai_tip": "One precise, highly actionable 1-sentence nutrition insight about this specific meal."
@@ -430,6 +444,7 @@ Return ONLY a valid, parseable JSON object with NO markdown formatting or text s
     baseProtein: calcProtein,
     baseCarbs: calcCarbs,
     baseFat: calcFat,
+    baseFiber: calcFiber,
   } = resolveBaseNutrition(parsed);
 
   return {
@@ -443,6 +458,7 @@ Return ONLY a valid, parseable JSON object with NO markdown formatting or text s
     total_protein_g: calcProtein,
     total_carbs_g: calcCarbs,
     total_fat_g: calcFat,
+    ...(typeof calcFiber === 'number' ? { total_fiber_g: Number(calcFiber.toFixed(1)) } : {}),
     glucose_impact_score: parsed.glucose_impact_score || 'LOW',
     energy_crash_risk: parsed.energy_crash_risk || 'VERY_LOW',
     ai_tip: parsed.ai_tip || 'Nutritious choice!',

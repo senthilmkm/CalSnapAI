@@ -10,12 +10,18 @@ import {
   SafeAreaView,
   StatusBar,
 } from 'react-native';
-import { X, Zap, Flame, Droplets, Beef } from 'lucide-react-native';
+import { X, Zap, Flame, Droplets, Beef, Trash2 } from 'lucide-react-native';
 import { MealRecord } from '../types/nutrition';
+import { PortionSlider } from './PortionSlider';
+import { OilSlider } from './OilSlider';
 
 interface Props {
   meal: MealRecord | null;
   onClose: () => void;
+  isPro?: boolean;
+  onPressLock?: () => void;
+  onUpdateSliders?: (mealId: string, multiplier: number, oilGrams: number) => void;
+  onDelete?: () => void;
 }
 
 const GLUCOSE_COLOR: Record<string, string> = {
@@ -31,7 +37,7 @@ const CRASH_COLOR: Record<string, string> = {
   HIGH: '#EF4444',
 };
 
-export function MealDetailSheet({ meal, onClose }: Props) {
+export function MealDetailSheet({ meal, onClose, isPro = false, onPressLock, onUpdateSliders, onDelete }: Props) {
   if (!meal) return null;
 
   const hasPhoto = meal.image_uri && meal.image_uri.length > 20 && meal.image_uri !== 'MOCK_IMAGE_DATA';
@@ -49,7 +55,13 @@ export function MealDetailSheet({ meal, onClose }: Props) {
             <X size={20} color="#FFFFFF" />
           </TouchableOpacity>
           <Text style={styles.headerTitle} numberOfLines={1}>{meal.dish_name}</Text>
-          <View style={{ width: 36 }} />
+          {onDelete ? (
+            <TouchableOpacity onPress={onDelete} style={styles.closeBtn} activeOpacity={0.8}>
+              <Trash2 size={18} color="#FCA5A5" />
+            </TouchableOpacity>
+          ) : (
+            <View style={{ width: 36 }} />
+          )}
         </View>
 
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -82,7 +94,7 @@ export function MealDetailSheet({ meal, onClose }: Props) {
           {/* User Typed / Voice Note Callout */}
           {meal.voice_transcript ? (
             <View style={styles.userNoteCard}>
-              <Text style={styles.userNoteTitle}>📝 Your Typed/Voice Note</Text>
+              <Text style={styles.userNoteTitle}>Your note</Text>
               <Text style={styles.userNoteText}>"{meal.voice_transcript}"</Text>
             </View>
           ) : null}
@@ -115,17 +127,35 @@ export function MealDetailSheet({ meal, onClose }: Props) {
               <Text style={[styles.macroVal, { color: '#D97706' }]}>{Number(meal.total_fat_g).toFixed(1)}g</Text>
               <Text style={styles.macroLbl}>Fat</Text>
             </View>
+            {typeof meal.total_fiber_g === 'number' ? (
+              <View style={[styles.macroPill, { backgroundColor: '#F0FDFA', borderColor: '#99F6E4' }]}>
+                <Text style={[styles.macroVal, { color: '#0F766E' }]}>{meal.total_fiber_g.toFixed(1)}g</Text>
+                <Text style={styles.macroLbl}>Fiber</Text>
+              </View>
+            ) : null}
           </View>
 
-          {meal.estimated_oil_g > 0 && (
-            <View style={styles.oilRow}>
-              <Text style={styles.oilText}>🫒 Cooking Oil: {meal.estimated_oil_g}g</Text>
-            </View>
-          )}
+          <View style={styles.adjustBlock}>
+            <PortionSlider
+              multiplier={meal.portion_multiplier || 1}
+              mode={isBarcode ? 'servings' : 'plate'}
+              isPro={isPro}
+              onPressLock={onPressLock}
+              onChangeMultiplier={(multiplier) => onUpdateSliders?.(meal.id, multiplier, meal.estimated_oil_g || 0)}
+            />
+            {!isBarcode ? (
+              <OilSlider
+                currentOilGrams={meal.estimated_oil_g || 0}
+                isPro={isPro}
+                onPressLock={onPressLock}
+                onChangeOil={(oilGrams) => onUpdateSliders?.(meal.id, meal.portion_multiplier || 1, oilGrams)}
+              />
+            ) : null}
+          </View>
 
           {/* Glucose & Energy */}
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Metabolic Impact</Text>
+            <Text style={styles.sectionTitle}>After this meal</Text>
             <View style={styles.metricsRow}>
               <View style={[styles.metricCard, { borderColor: (GLUCOSE_COLOR[meal.glucose_impact_score] || '#10B981') + '44' }]}>
                 <Text style={styles.metricLabel}>Blood Sugar Impact</Text>
@@ -151,6 +181,9 @@ export function MealDetailSheet({ meal, onClose }: Props) {
                   <View style={{ flex: 1 }}>
                     <Text style={styles.itemName}>{item.name}</Text>
                     <Text style={styles.itemMeta}>{item.weight_g}g · P:{item.protein_g}g C:{item.carbs_g}g F:{item.fat_g}g</Text>
+                    {typeof item.fiber_g === 'number' ? (
+                      <Text style={styles.itemFiber}>Fiber {item.fiber_g.toFixed(1)}g</Text>
+                    ) : null}
                   </View>
                   <Text style={styles.itemCals}>{item.calories} kcal</Text>
                 </View>
@@ -227,8 +260,9 @@ const styles = StyleSheet.create({
   },
   calsNumber: { fontSize: 26, fontWeight: '900', color: '#F97316' },
   calsLabel: { fontSize: 12, color: '#9A3412', fontWeight: '600', marginTop: 2 },
-  macrosRow: { flexDirection: 'row', gap: 10, marginHorizontal: 20, marginTop: 12 },
-  macroPill: { flex: 1, alignItems: 'center', paddingVertical: 14, borderRadius: 14, borderWidth: 1, gap: 4 },
+  macrosRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginHorizontal: 20, marginTop: 12 },
+  adjustBlock: { marginHorizontal: 20, marginTop: 14, gap: 8 },
+  macroPill: { width: '47%', flexGrow: 1, alignItems: 'center', paddingVertical: 14, borderRadius: 14, borderWidth: 1, gap: 4 },
   macroVal: { fontSize: 17, fontWeight: '900' },
   macroLbl: { fontSize: 11, fontWeight: '600', color: '#64748B' },
   oilRow: {
@@ -247,6 +281,7 @@ const styles = StyleSheet.create({
   itemRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, borderColor: '#F1F5F9' },
   itemName: { fontSize: 14, fontWeight: '700', color: '#0F172A' },
   itemMeta: { fontSize: 12, color: '#94A3B8', marginTop: 2 },
+  itemFiber: { fontSize: 13, color: '#5EEAD4', fontWeight: '700', marginTop: 4 },
   itemCals: { fontSize: 14, fontWeight: '800', color: '#F97316' },
   aiTipCard: { marginHorizontal: 20, marginTop: 20, backgroundColor: '#F0FDF4', borderRadius: 14, padding: 16, borderWidth: 1, borderColor: '#BBF7D0' },
   aiTipTitle: { fontSize: 13, fontWeight: '800', color: '#166534', marginBottom: 6 },

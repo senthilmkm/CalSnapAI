@@ -220,7 +220,7 @@ assert.strictEqual(stricterQuota(quota({ lifetimeLogs: 1 }), quota({ lifetimeLog
 
 const usedCopy = paywallCopy('free_logs_used', pricing);
 assert.strictEqual(usedCopy.headline, 'Start your 7-day free trial');
-assert.ok(usedCopy.subheadline.includes('A photo, a barcode, a Quick Add, or a staple'));
+assert.ok(usedCopy.subheadline.includes('first food photo'));
 assert.ok(usedCopy.subheadline.includes('You pay nothing today'));
 const usedFallback = paywallCopy('free_logs_used', null);
 assert.strictEqual(usedFallback.headline, 'Start your 7-day free trial');

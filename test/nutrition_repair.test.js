@@ -75,6 +75,26 @@ test('allows legitimate zero-calorie beverages without flagging implausible', ()
   assert.equal(water.total_calories, 0);
 });
 
+test('fiber is kept separate from calories', () => {
+  const result = normalizeAndRepairNutrition({
+    dish_name: 'Oats and berries',
+    items: [
+      { name: 'Oats', weight_g: 40, calories: 150, protein_g: 5, carbs_g: 27, fat_g: 3, fiber_g: 4 },
+      { name: 'Berries', weight_g: 50, calories: 30, protein_g: 0.5, carbs_g: 7, fat_g: 0, fiber_g: 2 },
+    ],
+    total_calories: 180,
+    total_protein_g: 5.5,
+    total_carbs_g: 34,
+    total_fat_g: 3,
+    total_fiber_g: 6,
+  });
+
+  assert.equal(result.total_fiber_g, 6);
+  assert.equal(result.total_calories, 180);
+  assert.equal(result.items[0].fiber_g, 4);
+  assert.equal(result.items[1].fiber_g, 2);
+});
+
 test('backend analyzeMeal module loads cleanly with one fast Gemini model', () => {
   const fs = require('node:fs');
   const path = require('node:path');

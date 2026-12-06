@@ -14,6 +14,7 @@ import {
   withLaunchPrompt,
 } from './freeTier';
 import { isQuotaReady } from './secureQuota';
+import { macroGramsForCalories } from './goalMath';
 
 interface AppState {
   // User Profile & Auth
@@ -96,9 +97,9 @@ interface AppState {
 
   // Derived Calculations
   getTodayMeals: () => MealRecord[];
-  getTodayTotals: () => { calories: number; protein: number; carbs: number; fat: number };
+  getTodayTotals: () => { calories: number; protein: number; carbs: number; fat: number; fiber: number };
   getMealsForDate: (dateStr: string) => MealRecord[];
-  getTotalsForDate: (dateStr: string) => { calories: number; protein: number; carbs: number; fat: number };
+  getTotalsForDate: (dateStr: string) => { calories: number; protein: number; carbs: number; fat: number; fiber: number };
   getWeeklyBankedCalories: () => number;
 }
 
@@ -133,11 +134,11 @@ const DEFAULT_HISTORY_SETTINGS: HistorySettings = {
 const INITIAL_MEALS: MealRecord[] = [];
 
 const INITIAL_STAPLES: StapleItem[] = [
-  { id: 'st-1', icon: '☕', name: 'Black Coffee', calories: 5, protein_g: 0, carbs_g: 0, fat_g: 0, meal_type: 'Breakfast' },
-  { id: 'st-2', icon: '🥤', name: 'Whey Protein Shake', calories: 160, protein_g: 26, carbs_g: 3, fat_g: 2, meal_type: 'Snack' },
-  { id: 'st-3', icon: '🥛', name: 'Oat Milk Latte', calories: 140, protein_g: 3, carbs_g: 16, fat_g: 5, meal_type: 'Breakfast' },
-  { id: 'st-4', icon: '🥚', name: '2 Eggs & Toast', calories: 260, protein_g: 15, carbs_g: 22, fat_g: 11, meal_type: 'Breakfast' },
-  { id: 'st-5', icon: '🍌', name: 'Banana & Almonds', calories: 190, protein_g: 4, carbs_g: 28, fat_g: 8, meal_type: 'Snack' },
+  { id: 'st-1', icon: '☕', name: 'Black Coffee', calories: 5, protein_g: 0, carbs_g: 0, fat_g: 0, fiber_g: 0, meal_type: 'Breakfast' },
+  { id: 'st-2', icon: '🥤', name: 'Whey Protein Shake', calories: 160, protein_g: 26, carbs_g: 3, fat_g: 2, fiber_g: 1, meal_type: 'Snack' },
+  { id: 'st-3', icon: '🥛', name: 'Oat Milk Latte', calories: 140, protein_g: 3, carbs_g: 16, fat_g: 5, fiber_g: 2, meal_type: 'Breakfast' },
+  { id: 'st-4', icon: '🥚', name: '2 Eggs & Toast', calories: 260, protein_g: 15, carbs_g: 22, fat_g: 11, fiber_g: 2, meal_type: 'Breakfast' },
+  { id: 'st-5', icon: '🍌', name: 'Banana & Almonds', calories: 190, protein_g: 4, carbs_g: 28, fat_g: 8, fiber_g: 5, meal_type: 'Snack' },
 ];
 
 const getTodayKey = (): string => localDayKey(new Date());
@@ -295,11 +296,10 @@ export const useAppStore = create<AppState>()(
             newGoals.daily_carbs_g === undefined &&
             newGoals.daily_fat_g === undefined
           ) {
-            const cals = newGoals.daily_calories;
-            // Clinical Ratio: 28% Protein (4 kcal/g), 40% Carbs (4 kcal/g), 29% Fat (9 kcal/g)
-            updated.daily_protein_g = Math.round((cals * 0.28) / 4);
-            updated.daily_carbs_g = Math.round((cals * 0.40) / 4);
-            updated.daily_fat_g = Math.round((cals * 0.29) / 9);
+            const macros = macroGramsForCalories(newGoals.daily_calories);
+            updated.daily_protein_g = macros.proteinG;
+            updated.daily_carbs_g = macros.carbsG;
+            updated.daily_fat_g = macros.fatG;
           }
           return { goals: updated };
         }),
@@ -501,6 +501,7 @@ export const useAppStore = create<AppState>()(
             const baseProtein = items.reduce((acc, item) => acc + (Number(item.protein_g) || 0), 0);
             const baseCarbs = items.reduce((acc, item) => acc + (Number(item.carbs_g) || 0), 0);
             const baseFat = items.reduce((acc, item) => acc + (Number(item.fat_g) || 0), 0);
+            const baseFiber = items.reduce((acc, item) => acc + (Number(item.fiber_g) || 0), 0);
 
             const oilCalories = safeOil * 9;
 
@@ -512,6 +513,9 @@ export const useAppStore = create<AppState>()(
               total_protein_g: Math.round(baseProtein * safePortion),
               total_carbs_g: Math.round(baseCarbs * safePortion),
               total_fat_g: Math.round(baseFat * safePortion + safeOil),
+              ...(items.some((item) => typeof item.fiber_g === 'number')
+                ? { total_fiber_g: Math.round(baseFiber * safePortion) }
+                : {}),
             };
           }),
         }));
@@ -564,6 +568,7 @@ export const useAppStore = create<AppState>()(
               protein_g: staple.protein_g,
               carbs_g: staple.carbs_g,
               fat_g: staple.fat_g,
+              fiber_g: Number(staple.fiber_g) || 0,
             },
           ],
           estimated_oil_g: 0,
@@ -572,6 +577,7 @@ export const useAppStore = create<AppState>()(
           total_protein_g: staple.protein_g,
           total_carbs_g: staple.carbs_g,
           total_fat_g: staple.fat_g,
+          total_fiber_g: Number(staple.fiber_g) || 0,
           glucose_impact_score: 'LOW',
           energy_crash_risk: 'VERY_LOW',
           ai_tip: '1-Tap Quick Fill staple logged instantly.',
@@ -668,8 +674,9 @@ export const useAppStore = create<AppState>()(
             protein: acc.protein + (Number(m.total_protein_g) || 0),
             carbs: acc.carbs + (Number(m.total_carbs_g) || 0),
             fat: acc.fat + (Number(m.total_fat_g) || 0),
+            fiber: acc.fiber + (Number(m.total_fiber_g) || 0),
           }),
-          { calories: 0, protein: 0, carbs: 0, fat: 0 }
+          { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 }
         );
 
         return {
@@ -677,6 +684,7 @@ export const useAppStore = create<AppState>()(
           protein: Number(raw.protein.toFixed(2)),
           carbs: Number(raw.carbs.toFixed(2)),
           fat: Number(raw.fat.toFixed(2)),
+          fiber: Number(raw.fiber.toFixed(2)),
         };
       },
 
@@ -808,8 +816,9 @@ export const useAppStore = create<AppState>()(
             protein: acc.protein + (Number(m.total_protein_g) || 0),
             carbs: acc.carbs + (Number(m.total_carbs_g) || 0),
             fat: acc.fat + (Number(m.total_fat_g) || 0),
+            fiber: acc.fiber + (Number(m.total_fiber_g) || 0),
           }),
-          { calories: 0, protein: 0, carbs: 0, fat: 0 }
+          { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 }
         );
 
         return {
@@ -817,6 +826,7 @@ export const useAppStore = create<AppState>()(
           protein: Number(raw.protein.toFixed(2)),
           carbs: Number(raw.carbs.toFixed(2)),
           fat: Number(raw.fat.toFixed(2)),
+          fiber: Number(raw.fiber.toFixed(2)),
         };
       },
 
@@ -829,17 +839,12 @@ export const useAppStore = create<AppState>()(
         for (let i = 1; i <= 6; i++) {
           const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
           const dateKey = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
-          const dayUtcKey = day.toISOString().split('T')[0];
-          const dayLocalStr = day.toDateString();
 
           const dayMeals = meals.filter((m) => {
             if (!m || !m.timestamp) return false;
             const itemDate = new Date(m.timestamp);
-            return (
-              m.timestamp.startsWith(dateKey) ||
-              m.timestamp.startsWith(dayUtcKey) ||
-              itemDate.toDateString() === dayLocalStr
-            );
+            const itemKey = `${itemDate.getFullYear()}-${String(itemDate.getMonth() + 1).padStart(2, '0')}-${String(itemDate.getDate()).padStart(2, '0')}`;
+            return itemKey === dateKey;
           });
 
           const dayCals = dayMeals.reduce((acc, m) => acc + (Number(m.total_calories) || 0), 0);
@@ -859,6 +864,11 @@ export const useAppStore = create<AppState>()(
         const next = { ...current, ...saved };
         const demoWeightIds = new Set(['w-1', 'w-2', 'w-3', 'w-4', 'w-5', 'w-6']);
         next.weight_entries = (next.weight_entries || []).filter((entry) => entry && !demoWeightIds.has(entry.id));
+        const builtinFiber: Record<string, number> = { 'st-1': 0, 'st-2': 1, 'st-3': 2, 'st-4': 2, 'st-5': 5 };
+        next.staples = (next.staples || []).map((staple) => {
+          if (!staple || staple.fiber_g != null || builtinFiber[staple.id] == null) return staple;
+          return { ...staple, fiber_g: builtinFiber[staple.id] };
+        });
         return next;
       },
     }
