@@ -25,7 +25,7 @@ Read the current remote number before building:
 npx eas-cli build:version:get --platform ios --non-interactive
 ```
 
-Settings shows that shipped number, not the project file. The footer uses `Constants.nativeAppVersion` for the version and `Constants.nativeBuildVersion` for `Build #`. Do not fall back to `app.json` or `expoConfig.ios.buildNumber`.
+Settings shows that shipped number, not the project file. The footer uses `Application.nativeApplicationVersion` for the version and `Application.nativeBuildVersion` for `Build #`. Those read the installed app's Info.plist. Do not fall back to `app.json` or `expoConfig.ios.buildNumber`.
 
 ## 2. Saved data on an update
 

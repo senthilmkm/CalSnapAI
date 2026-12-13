@@ -12,7 +12,7 @@ import { FAQAccordion } from '../../components/FAQAccordion';
 import { PaywallModal } from '../../components/PaywallModal';
 import { getActivePlanLabel as formatActivePlanLabel } from '../../services/freeTier';
 import { MacroCalculatorModal } from '../../components/MacroCalculatorModal';
-import Constants from 'expo-constants';
+import * as Application from 'expo-application';
 import pricingConfig from '../../config/pricing.json';
 
 const PRESET_TIMES: Record<'breakfast' | 'lunch' | 'dinner', string[]> = {
@@ -671,8 +671,8 @@ export default function SettingsScreen() {
       {/* App Version & Build Footer */}
       <View style={styles.footerContainer}>
         <Text style={styles.footerAppText}>
-          CalSnap AI v{Constants.nativeAppVersion || Constants.expoConfig?.version || '1.5.0'}
-          {Constants.nativeBuildVersion ? ` (Build #${Constants.nativeBuildVersion})` : ''}
+          CalSnap AI v{Application.nativeApplicationVersion || '1.5.0'}
+          {Application.nativeBuildVersion ? ` (Build #${Application.nativeBuildVersion})` : ''}
         </Text>
       </View>
 
