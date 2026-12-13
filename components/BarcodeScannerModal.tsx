@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -27,9 +27,10 @@ interface BarcodeScannerModalProps {
   visible: boolean;
   onClose: () => void;
   onMealLogged?: (meal: MealRecord) => void;
+  onRequirePaywall?: () => void;
 }
 
-export function BarcodeScannerModal({ visible, onClose, onMealLogged }: BarcodeScannerModalProps) {
+export function BarcodeScannerModal({ visible, onClose, onMealLogged, onRequirePaywall }: BarcodeScannerModalProps) {
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
   const reticleWidth = Math.min(280, Math.max(200, windowWidth - 80));
@@ -45,6 +46,17 @@ export function BarcodeScannerModal({ visible, onClose, onMealLogged }: BarcodeS
   const [fatInput, setFatInput] = useState('');
   const [paywallVisible, setPaywallVisible] = useState<boolean>(false);
   const [paywallReason, setPaywallReason] = useState<'second_meal' | 'upgrade' | 'trial_required'>('trial_required');
+  const askPaywall = useRef(false);
+
+  const requestTrial = () => {
+    if (onRequirePaywall) {
+      askPaywall.current = true;
+      onClose();
+      return;
+    }
+    setPaywallReason('trial_required');
+    setPaywallVisible(true);
+  };
 
   const addMeal = useAppStore((state) => state.addMeal);
 
@@ -58,8 +70,7 @@ export function BarcodeScannerModal({ visible, onClose, onMealLogged }: BarcodeS
     if (!useAppStore.getState().isQuotaReady()) return;
     if (!useAppStore.getState().canLogAnotherMeal()) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-      setPaywallReason('trial_required');
-      setPaywallVisible(true);
+      requestTrial();
       return;
     }
 
@@ -102,8 +113,7 @@ export function BarcodeScannerModal({ visible, onClose, onMealLogged }: BarcodeS
     if (!gate.allowed) {
       if (gate.reason !== 'pending') {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-        setPaywallReason('trial_required');
-        setPaywallVisible(true);
+        requestTrial();
       }
       return;
     }
@@ -165,7 +175,17 @@ export function BarcodeScannerModal({ visible, onClose, onMealLogged }: BarcodeS
   if (!visible) return null;
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      animationType="slide"
+      presentationStyle="fullScreen"
+      onRequestClose={onClose}
+      onDismiss={() => {
+        if (!askPaywall.current) return;
+        askPaywall.current = false;
+        onRequirePaywall?.();
+      }}
+    >
       <View style={styles.container}>
         {/* Top Header */}
         <View style={[styles.header, { paddingTop: insets.top + 12 }]}>

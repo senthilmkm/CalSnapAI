@@ -43,6 +43,7 @@ export function QuickAddModal({ visible, onClose, onMealLogged, onRequirePaywall
 
   const addMeal = useAppStore((state) => state.addMeal);
   const savingRef = useRef(false);
+  const askPaywall = useRef(false);
 
   const handleApplyPreset = (preset: typeof PRESET_CHIPS[0]) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -65,8 +66,8 @@ export function QuickAddModal({ visible, onClose, onMealLogged, onRequirePaywall
     if (!gate.allowed) {
       savingRef.current = false;
       if (gate.reason === 'pending') return;
+      askPaywall.current = true;
       onClose();
-      onRequirePaywall?.();
       return;
     }
 
@@ -120,7 +121,17 @@ export function QuickAddModal({ visible, onClose, onMealLogged, onRequirePaywall
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      animationType="slide"
+      transparent
+      onRequestClose={onClose}
+      onDismiss={() => {
+        if (!askPaywall.current) return;
+        askPaywall.current = false;
+        onRequirePaywall?.();
+      }}
+    >
       <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
         <View style={styles.overlay}>
           <KeyboardAvoidingView

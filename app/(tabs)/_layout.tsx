@@ -3,11 +3,13 @@ import { Tabs } from 'expo-router';
 import { DeviceEventEmitter, View, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Home, Camera, BarChart2, Settings } from 'lucide-react-native';
+import { HardPaywallGate } from '../../components/HardPaywallGate';
 
 export default function TabLayout() {
   const insets = useSafeAreaInsets();
   const bottomInset = Math.max(insets.bottom, 8);
   return (
+    <View style={styles.shell}>
     <Tabs
       screenOptions={{
         headerShown: false,
@@ -77,10 +79,15 @@ export default function TabLayout() {
         }}
       />
     </Tabs>
+    <HardPaywallGate />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  shell: {
+    flex: 1,
+  },
   centerFloatingBtn: {
     width: 48,
     height: 48,

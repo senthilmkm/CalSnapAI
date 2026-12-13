@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import pricingConfig from '../../config/pricing.json';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Image, Alert, AppState, DeviceEventEmitter } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Image, Alert, AppState } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Flame, ChevronRight, ChevronLeft, ChevronDown, ChevronUp, Calendar, Zap, ShieldCheck, Sparkles, Target } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
@@ -12,8 +12,6 @@ import { StaplesBar } from '../../components/StaplesBar';
 import { QuickAddModal } from '../../components/QuickAddModal';
 import { WeightLogModal } from '../../components/WeightLogModal';
 import { OnboardingModal } from '../../components/OnboardingModal';
-import { FirstOpenDemo } from '../../components/FirstOpenDemo';
-import { router } from 'expo-router';
 import { AnimatedHourglass } from '../../components/AnimatedHourglass';
 import { MealRecord } from '../../types/nutrition';
 import { PaywallReason } from '../../services/freeTier';
@@ -26,7 +24,6 @@ export default function TodayDashboardScreen() {
   const [quickAddVisible, setQuickAddVisible] = useState(false);
   const [weightLogVisible, setWeightLogVisible] = useState(false);
   const [onboardingModalVisible, setOnboardingModalVisible] = useState(false);
-  const [demoVisible, setDemoVisible] = useState(false);
   const [storageReady, setStorageReady] = useState(useAppStore.persist.hasHydrated());
   const onboardingModeRef = useRef<'intro' | 'editor'>('intro');
   const onboardingVisibleRef = useRef(false);
@@ -138,26 +135,19 @@ export default function TodayDashboardScreen() {
   useEffect(() => {
     if (!storageReady) return;
     const alreadyUsing = profile.has_completed_onboarding || profile.onboarding_skipped || profile.is_pro_subscriber || meals.length > 0;
-    if (alreadyUsing) {
-      if (!profile.has_completed_onboarding && !profile.onboarding_skipped && (profile.is_pro_subscriber || meals.length > 0)) {
-        useAppStore.getState().skipOnboarding();
-      }
-      return;
+    if (!alreadyUsing) return;
+    if (!profile.has_completed_onboarding && !profile.onboarding_skipped && (profile.is_pro_subscriber || meals.length > 0)) {
+      useAppStore.getState().skipOnboarding();
     }
-    const timer = setTimeout(() => setDemoVisible(true), 400);
-    return () => clearTimeout(timer);
   }, [storageReady, profile.has_completed_onboarding, profile.onboarding_skipped, profile.is_pro_subscriber, meals.length]);
 
   useEffect(() => {
     if (!storageReady) return;
     if (!profile.goal_setup_pending || profile.has_completed_onboarding) return;
-    if (profile.is_pro_subscriber || meals.length > 0) {
+    if (profile.is_pro_subscriber || meals.length > 0 || (mealQuota?.lifetimeLogs ?? 0) >= 1) {
       useAppStore.getState().skipOnboarding();
-      return;
     }
-    onboardingModeRef.current = 'editor';
-    setOnboardingModalVisible(true);
-  }, [storageReady, profile.goal_setup_pending, profile.has_completed_onboarding, profile.is_pro_subscriber, meals.length]);
+  }, [storageReady, profile.goal_setup_pending, profile.has_completed_onboarding, profile.is_pro_subscriber, meals.length, mealQuota?.lifetimeLogs]);
 
   useEffect(() => {
     if (!storageReady) return;
@@ -167,13 +157,20 @@ export default function TodayDashboardScreen() {
         consumeTrialReminderOpen();
         return;
       }
-      if (demoVisible || onboardingModalVisible) return;
+      const state = useAppStore.getState();
+      const covered = !state.profile.is_pro_subscriber
+        && state.meals.length === 0
+        && (state.mealQuota?.lifetimeLogs ?? 0) < 1;
+      if (covered || onboardingModalVisible || paywallVisible) {
+        consumeTrialReminderOpen();
+        return;
+      }
       consumeTrialReminderOpen();
       openPaywall('trial_required');
     };
     openIfRequested();
     return subscribeTrialReminderOpen(openIfRequested);
-  }, [storageReady, profile.is_pro_subscriber, demoVisible, onboardingModalVisible]);
+  }, [storageReady, profile.is_pro_subscriber, onboardingModalVisible, paywallVisible]);
 
   const formatRoadmapDate = (dateStr?: string) => {
     if (!dateStr) return '';
@@ -472,9 +469,9 @@ export default function TodayDashboardScreen() {
       )}
 
       {!profile.is_pro_subscriber && (mealQuota?.lifetimeLogs ?? 0) >= 1 && (
-        <TouchableOpacity style={styles.proBanner} onPress={() => openPaywall('launch')} activeOpacity={0.9}>
+        <TouchableOpacity style={styles.proBanner} onPress={() => openPaywall('trial_required')} activeOpacity={0.9}>
           <View style={{ flex: 1, paddingRight: 8 }}>
-            <Text style={styles.proBannerText}>The next food log starts a 7-day free trial. Nothing is due today.</Text>
+            <Text style={styles.proBannerText}>A photo, barcode, Quick Add, or staple starts a 7-day free trial. You pay nothing today. Meals already saved stay on this phone.</Text>
           </View>
           <ChevronRight size={16} color="#4F46E5" />
         </TouchableOpacity>
@@ -749,10 +746,7 @@ export default function TodayDashboardScreen() {
       <QuickAddModal
         visible={quickAddVisible}
         onClose={() => setQuickAddVisible(false)}
-        onRequirePaywall={() => {
-          setQuickAddVisible(false);
-          setTimeout(() => openPaywall('trial_required'), 350);
-        }}
+        onRequirePaywall={() => openPaywall('trial_required')}
       />
 
       {/* Scale Weight Log Modal */}
@@ -775,21 +769,6 @@ export default function TodayDashboardScreen() {
           const openMeal = detailMeal ? meals.find((m) => m.id === detailMeal.id) : null;
           if (!openMeal) return;
           handleConfirmDeleteMeal(openMeal.id, openMeal.dish_name);
-        }}
-      />
-
-      {/* 30-Second First-Launch Onboarding Modal (Option A) */}
-      <FirstOpenDemo
-        visible={demoVisible}
-        onNotNow={() => {
-          useAppStore.getState().skipOnboarding();
-          setDemoVisible(false);
-        }}
-        onSnap={() => {
-          useAppStore.getState().skipOnboarding();
-          setDemoVisible(false);
-          router.push('/(tabs)/snap');
-          setTimeout(() => DeviceEventEmitter.emit('calsnap:openCamera'), 450);
         }}
       />
 

@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import Purchases from 'react-native-purchases';
 import { useAppStore } from '../services/storage';
+import { customerInfoAccess } from '../services/freeTier';
 import { createSecureStoreAdapter, restoreMealQuota } from '../services/secureQuota';
 import { cancelTrialReminder } from '../services/notifications';
 import { installTrialReminderListener, markPurchasesConfigured, syncTrialReminder } from '../services/trialReminderSync';
@@ -62,12 +63,20 @@ export default function RootLayout() {
 
         // Listen for subscription status updates
         Purchases.addCustomerInfoUpdateListener((info) => {
-          if (!info || !info.entitlements || !info.entitlements.active) return;
+          const access = customerInfoAccess(info);
+          if (access === 'unknown') return;
+          if (access === 'free') {
+            const current = useAppStore.getState().profile;
+            if (current.is_pro_subscriber || current.subscription_tier !== 'free') {
+              setProfile({ is_pro_subscriber: false, subscription_tier: 'free' });
+            }
+            return;
+          }
           const proEntitlement = info.entitlements.active['pro_access'];
-          if (!proEntitlement) return;
-          const prodId = (proEntitlement.productIdentifier || '').toLowerCase();
+          const prodId = (proEntitlement?.productIdentifier || '').toLowerCase();
           const tier = prodId.includes('yearly') || prodId.includes('annual') ? 'annual' : 'monthly';
           setProfile({ is_pro_subscriber: true, subscription_tier: tier });
+          useAppStore.getState().commitPendingGoal();
           cancelTrialReminder().catch(() => {});
         });
       } catch (e) {

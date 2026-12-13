@@ -31,11 +31,11 @@ function quota(partial) {
   return { ...emptyQuota(), ...partial };
 }
 
-test('the reminder copy is the one-time morning note', () => {
+test('the free-snap morning note is not offered', () => {
   assert.strictEqual(TRIAL_REMINDER_ID, 'calsnap-trial-reminder');
   assert.strictEqual(TRIAL_REMINDER_KIND, 'trial-reminder');
-  assert.strictEqual(TRIAL_REMINDER_COPY.title, 'Your plate is saved');
-  assert.strictEqual(TRIAL_REMINDER_COPY.body, 'The next photo starts a 7-day trial. Nothing is due today.');
+  assert.strictEqual(TRIAL_REMINDER_COPY.title, '');
+  assert.strictEqual(TRIAL_REMINDER_COPY.body, '');
   assert.strictEqual(MIN_LEAD_MS, 12 * HOUR);
 });
 
@@ -68,15 +68,14 @@ test('a missing or invalid clock still returns a future 8:00', () => {
   assert.ok(when.getTime() - Date.now() >= MIN_LEAD_MS - 2000);
 });
 
-test('only a free phone with a saved photo and permission is reminded once', () => {
+test('the free-snap morning note is never scheduled', () => {
   const ready = { lifetimeLogs: 1, trialReminderSent: false };
   assert.strictEqual(shouldScheduleTrialReminder({
     isPro: false,
     permissionGranted: true,
     quotaReady: true,
     quota: ready,
-  }), true);
-
+  }), false);
   assert.strictEqual(shouldScheduleTrialReminder({ isPro: true, permissionGranted: true, quotaReady: true, quota: ready }), false);
   assert.strictEqual(shouldScheduleTrialReminder({ isPro: false, permissionGranted: false, quotaReady: true, quota: ready }), false);
   assert.strictEqual(shouldScheduleTrialReminder({ isPro: false, permissionGranted: true, quotaReady: false, quota: ready }), false);
@@ -88,7 +87,7 @@ test('only a free phone with a saved photo and permission is reminded once', () 
     quota: { lifetimeLogs: 1, trialReminderSent: true },
   }), false);
   assert.strictEqual(shouldScheduleTrialReminder(null), false);
-  assert.strictEqual(shouldScheduleTrialReminder({ permissionGranted: true, quota: ready }), true);
+  assert.strictEqual(shouldScheduleTrialReminder({ permissionGranted: true, quota: ready }), false);
 });
 
 test('an empty or failed RevenueCat payload is unknown, never free', () => {

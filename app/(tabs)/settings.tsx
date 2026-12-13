@@ -671,7 +671,7 @@ export default function SettingsScreen() {
       {/* App Version & Build Footer */}
       <View style={styles.footerContainer}>
         <Text style={styles.footerAppText}>
-          CalSnap AI v{Constants.nativeAppVersion || Constants.expoConfig?.version || '1.4.0'}
+          CalSnap AI v{Constants.nativeAppVersion || Constants.expoConfig?.version || '1.5.0'}
           {Constants.nativeBuildVersion ? ` (Build #${Constants.nativeBuildVersion})` : ''}
         </Text>
       </View>

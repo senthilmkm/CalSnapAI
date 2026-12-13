@@ -39,6 +39,20 @@ interface AppState {
     target_date?: string;
   }) => void;
   skipOnboarding: () => void;
+  savePendingGoal: (data: {
+    current_weight_kg: number;
+    target_weight_lbs: number;
+    weight_goal: 'Lose Weight' | 'Maintain' | 'Build Muscle';
+    cultural_preset: 'Standard' | 'Indian Homestyle' | 'East Asian' | 'Middle Eastern' | 'Latin American';
+    weight_unit: 'lbs' | 'kg';
+    daily_calories: number;
+    daily_protein_g: number;
+    daily_carbs_g: number;
+    daily_fat_g: number;
+    target_date?: string;
+  }) => void;
+  clearGoalForRetry: () => void;
+  commitPendingGoal: () => void;
 
   // Goals & Targets
   goals: UserGoals;
@@ -277,6 +291,42 @@ export const useAppStore = create<AppState>()(
               : [initialWeightEntry],
           };
         }),
+
+      savePendingGoal: (data) =>
+        set((state) => ({
+          profile: {
+            ...state.profile,
+            pending_goal: data,
+            redo_goal: false,
+          },
+        })),
+
+      clearGoalForRetry: () =>
+        set((state) => ({
+          profile: {
+            ...state.profile,
+            pending_goal: null,
+            redo_goal: true,
+          },
+        })),
+
+      commitPendingGoal: () => {
+        const pending = get().profile.pending_goal;
+        if (!pending) {
+          if (get().profile.redo_goal) {
+            set((state) => ({ profile: { ...state.profile, redo_goal: false } }));
+          }
+          return;
+        }
+        get().completeOnboarding(pending);
+        set((state) => ({
+          profile: {
+            ...state.profile,
+            pending_goal: null,
+            redo_goal: false,
+          },
+        }));
+      },
 
       skipOnboarding: () =>
         set((state) => ({
@@ -786,15 +836,8 @@ export const useAppStore = create<AppState>()(
         if (access.reason === 'pending') {
           return { allowed: false, reason: 'pending' as const };
         }
-        if (!access.allowed) {
+        if (!access.allowed || access.reason !== 'pro') {
           return { allowed: false, reason: 'limit' as const };
-        }
-        if (access.reason === 'free_photo') {
-          set((current) => {
-            const base = resolvedMealQuota(current.mealQuota, current.profile, now);
-            return { mealQuota: applyIncrement(base, now) };
-          });
-          return { allowed: true, reason: 'free' as const };
         }
         return { allowed: true, reason: 'pro' as const };
       },

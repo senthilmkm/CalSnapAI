@@ -31,7 +31,6 @@ import { PaywallModal } from '../../components/PaywallModal';
 import { BarcodeScannerModal } from '../../components/BarcodeScannerModal';
 import { AIDataConsentModal } from '../../components/AIDataConsentModal';
 import { sendInstantAsyncMealNotification } from '../../services/notifications';
-import { syncTrialReminder } from '../../services/trialReminderSync';
 import pricingConfig from '../../config/pricing.json';
 
 export default function SnapScreen() {
@@ -325,7 +324,7 @@ export default function SnapScreen() {
       const plated = totalsWithOil(foodCalories, foodFat, finalOilGrams);
       
       const gate = useAppStore.getState().consumeFreePhoto();
-      if (!gate.allowed) {
+      if (!gate.allowed || gate.reason !== 'pro') {
         if (gate.reason === 'pending') return;
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
         setPaywallReason('trial_required');
@@ -355,11 +354,6 @@ export default function SnapScreen() {
       setCurrentMealId(newMeal.id);
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       await sendInstantAsyncMealNotification(result.dish_name, plated.totalCalories);
-      if (gate.reason === 'free') {
-        setPaywallReason('trial_required');
-        setPaywallVisible(true);
-        syncTrialReminder({ knownFree: true }).catch(() => {});
-      }
 
     } catch (err: any) {
       if (err?.message === 'QUOTA_EXCEEDED') {
@@ -747,6 +741,10 @@ export default function SnapScreen() {
         visible={barcodeModalVisible}
         onClose={() => setBarcodeModalVisible(false)}
         onMealLogged={(meal) => setCurrentMealId(meal.id)}
+        onRequirePaywall={() => {
+          setPaywallReason('trial_required');
+          setPaywallVisible(true);
+        }}
       />
 
       {/* AI Data Processing & Privacy Consent Modal (Guideline 5.1.1(i) / 5.1.2(i)) */}

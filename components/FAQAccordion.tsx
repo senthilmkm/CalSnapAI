@@ -30,7 +30,7 @@ const FAQS: FAQItem[] = [
   },
   {
     question: "What can I do before the trial?",
-    answer: "One food photo, from the camera or Photo Library, is saved on this phone. A failed reading does not use it. The next photo, a barcode, Quick Add, or a staple starts a 7-day free trial. Water, weight, and fasting do not need the trial. You pay nothing on the day the trial starts.",
+    answer: "The first open asks for your goal, then shows a 7-day free trial. You pay nothing that day. A photo, barcode, Quick Add, or staple works once the trial starts. Logging water, weight, or fasting does not start the trial.",
   },
   {
     question: "Can I add a voice note?",

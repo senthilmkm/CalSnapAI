@@ -1,5 +1,7 @@
 # CalSnap AI — 2 lifetime logs, then the 7-day trial
 
+Do not build this file. The current first open is `docs/HARD_PAYWALL.md`.
+
 Ready to build. Not built. Do not ship this on the live 1.1.0 listing. 1.1.0 stays one free meal a day, and its trial sheet can still be closed.
 
 This is a new App Store version. `runtimeVersion` follows the app version, so an EAS update of 1.1.0 cannot carry it. Rewrite the App Store description before the build is submitted.

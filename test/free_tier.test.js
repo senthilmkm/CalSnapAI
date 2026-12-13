@@ -220,8 +220,8 @@ assert.strictEqual(stricterQuota(quota({ lifetimeLogs: 1 }), quota({ lifetimeLog
 
 const usedCopy = paywallCopy('free_logs_used', pricing);
 assert.strictEqual(usedCopy.headline, 'Start your 7-day free trial');
-assert.ok(usedCopy.subheadline.includes('first food photo'));
 assert.ok(usedCopy.subheadline.includes('You pay nothing today'));
+assert.ok(!usedCopy.subheadline.toLowerCase().includes('first food photo'));
 const usedFallback = paywallCopy('free_logs_used', null);
 assert.strictEqual(usedFallback.headline, 'Start your 7-day free trial');
 const trialCopy = paywallCopy('trial_required', pricing);
@@ -238,8 +238,8 @@ assert.deepStrictEqual(foodLogAccess({ isPro: true, quotaReady: false }), { allo
 assert.deepStrictEqual(foodLogAccess({ isPro: true }), { allowed: true, reason: 'pro' });
 assert.deepStrictEqual(foodLogAccess({ isPro: false, quotaReady: true }), { allowed: false, reason: 'trial' });
 assert.deepStrictEqual(foodLogAccess({ quotaReady: true }), { allowed: false, reason: 'trial' });
-assert.deepStrictEqual(foodLogAccess({ isPro: false, quotaReady: true, kind: 'photo', freePhotoUsed: false }), { allowed: true, reason: 'free_photo' });
-assert.deepStrictEqual(foodLogAccess({ quotaReady: true, kind: 'photo' }), { allowed: true, reason: 'free_photo' });
+assert.deepStrictEqual(foodLogAccess({ isPro: false, quotaReady: true, kind: 'photo', freePhotoUsed: false }), { allowed: false, reason: 'trial' });
+assert.deepStrictEqual(foodLogAccess({ quotaReady: true, kind: 'photo' }), { allowed: false, reason: 'trial' });
 assert.deepStrictEqual(foodLogAccess({ quotaReady: true, kind: 'photo', freePhotoUsed: true }), { allowed: false, reason: 'trial' });
 assert.deepStrictEqual(foodLogAccess({ isPro: true, quotaReady: true, kind: 'photo', freePhotoUsed: true }), { allowed: true, reason: 'pro' });
 assert.deepStrictEqual(foodLogAccess({ quotaReady: false, kind: 'photo', freePhotoUsed: false }), { allowed: false, reason: 'pending' });

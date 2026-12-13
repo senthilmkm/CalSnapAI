@@ -4,16 +4,16 @@ Use this before every `eas build --platform ios --profile production`. The build
 
 Run the commands from `C:\Workspaces\CalSnapAI` in PowerShell. Separate commands with `;`, not `&&`.
 
-Do not run `eas update` to put a 1.4.0 bundle on a 1.3.0, 1.2.0, or 1.1.0 install. `runtimeVersion` policy is `appVersion`. An EAS Update reaches installs of that same marketing version only. A new marketing version needs a new App Store build.
+Do not run `eas update` to put a 1.5.0 bundle on a 1.4.0, 1.3.0, 1.2.0, or 1.1.0 install. `runtimeVersion` policy is `appVersion`. An EAS Update reaches installs of that same marketing version only. A new marketing version needs a new App Store build.
 
 ## 1. Version
 
-These must show the same marketing version, for example `1.4.0`:
+These must show the same marketing version, for example `1.5.0`:
 
 - `app.json` → `expo.version`
 - `package.json` → `version`
 - `package-lock.json` → the root `version` and `packages[""].version`
-- `app/(tabs)/settings.tsx` → the footer fallback string, currently `'1.4.0'`
+- `app/(tabs)/settings.tsx` → the footer fallback string, currently `'1.5.0'`
 
 `eas.json` has no marketing version. Leave it that way.
 
@@ -100,9 +100,9 @@ During the run, confirm:
 - Credentials are ready
 - The project compresses, uploads, and receives a build URL
 
-After the build finishes, confirm that build is attached to version `1.4.0` in App Store Connect. `--auto-submit` uploads the build. It does not send the version to review by itself.
+After the build finishes, confirm that build is attached to version `1.5.0` in App Store Connect. `--auto-submit` uploads the build. It does not send the version to review by itself.
 
-On a phone that installed this build, Settings at the bottom reads `CalSnap AI v1.4.0 (Build #<the remote number>)`.
+On a phone that installed this build, Settings at the bottom reads `CalSnap AI v1.5.0 (Build #<the remote number>)`.
 
 ## 7. When the command fails
 

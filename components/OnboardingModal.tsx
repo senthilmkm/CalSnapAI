@@ -23,6 +23,21 @@ interface OnboardingModalProps {
   visible: boolean;
   showFreeLogNotice?: boolean;
   onClose: (completed?: boolean, isFirstTime?: boolean) => void;
+  fullFlow?: boolean;
+  embedded?: boolean;
+  onGoalReady?: (goal: {
+    current_weight_kg: number;
+    target_weight_lbs: number;
+    weight_goal: 'Lose Weight' | 'Maintain' | 'Build Muscle';
+    cultural_preset: 'Standard' | 'Indian Homestyle' | 'East Asian' | 'Middle Eastern' | 'Latin American';
+    weight_unit: 'lbs' | 'kg';
+    daily_calories: number;
+    daily_protein_g: number;
+    daily_carbs_g: number;
+    daily_fat_g: number;
+    target_date?: string;
+  }) => void;
+  onBackToIntro?: () => void;
 }
 
 type Step = 1 | 2 | 3 | 4 | 5 | 6;
@@ -36,7 +51,14 @@ const GOAL_SAMPLE: Record<WeightGoal, number> = {
   Maintain: require('../assets/onboarding/goal-sample-maintain.jpg'),
 };
 
-export function OnboardingModal({ visible, onClose }: OnboardingModalProps) {
+export function OnboardingModal({
+  visible,
+  onClose,
+  fullFlow = false,
+  embedded = false,
+  onGoalReady,
+  onBackToIntro,
+}: OnboardingModalProps) {
   const completeOnboarding = useAppStore((state) => state.completeOnboarding);
   const skipOnboarding = useAppStore((state) => state.skipOnboarding);
   const updateGoals = useAppStore((state) => state.updateGoals);
@@ -48,7 +70,7 @@ export function OnboardingModal({ visible, onClose }: OnboardingModalProps) {
   const frameWidth = Math.min(width, 560);
   const sampleHeight = Math.round(Math.min(240, Math.max(132, height * 0.22)));
 
-  const editingSavedGoal = profile.has_completed_onboarding;
+  const editingSavedGoal = profile.has_completed_onboarding && !fullFlow;
   const flow: Step[] = editingSavedGoal ? [1, 5] : [1, 2, 3, 4, 5, 6];
   const [step, setStep] = useState<Step>(1);
   const [sex, setSex] = useState<Sex | null>(editingSavedGoal ? 'Male' : null);
@@ -189,6 +211,23 @@ export function OnboardingModal({ visible, onClose }: OnboardingModalProps) {
       return;
     }
     if (!weightGoal) return;
+    if (fullFlow) {
+      if (!sex || !activity) return;
+      const roadmap = computeRoadmap();
+      onGoalReady?.({
+        current_weight_kg: roadmap.currentKg,
+        target_weight_lbs: roadmap.targetLbs,
+        weight_goal: weightGoal,
+        cultural_preset: goals.cultural_preset || 'Standard',
+        weight_unit: weightUnit,
+        daily_calories: roadmap.targetCalories,
+        daily_protein_g: roadmap.proteinG,
+        daily_carbs_g: roadmap.carbsG,
+        daily_fat_g: roadmap.fatG,
+        target_date: roadmap.projectedDateStr,
+      });
+      return;
+    }
     if (!profile.has_completed_onboarding && (!sex || !activity)) return;
     if (profile.has_completed_onboarding) {
       const curr = parseFloat(currentWeightInput);
@@ -249,17 +288,23 @@ export function OnboardingModal({ visible, onClose }: OnboardingModalProps) {
     6: 'How active are you?',
   };
 
-  return (
-    <Modal visible={visible} animationType="slide" transparent={false} onRequestClose={flow.indexOf(step) <= 0 ? handleSkip : () => setStep(flow[Math.max(0, flow.indexOf(step) - 1)])}>
+  const leaveQuestion = () => {
+    if (flow.indexOf(step) <= 0) {
+      if (fullFlow) onBackToIntro?.();
+      else handleSkip();
+      return;
+    }
+    setValidationError(null);
+    setStep(flow[Math.max(0, flow.indexOf(step) - 1)]);
+  };
+
+  const body = (
       <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={[styles.column, { width: frameWidth }]}>
         <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
-          {flow.indexOf(step) > 0 ? (
+          {flow.indexOf(step) > 0 || fullFlow ? (
             <TouchableOpacity
-              onPress={() => {
-                setValidationError(null);
-                setStep(flow[flow.indexOf(step) - 1]);
-              }}
+              onPress={leaveQuestion}
               style={styles.iconBtn}
               accessibilityLabel="Back"
             >
@@ -273,9 +318,13 @@ export function OnboardingModal({ visible, onClose }: OnboardingModalProps) {
               <View key={flowStep} style={[styles.dot, flow.indexOf(step) >= index && styles.dotOn]} />
             ))}
           </View>
-          <TouchableOpacity onPress={handleSkip} style={styles.skipBtn} accessibilityLabel="Skip">
-            <Text style={styles.skipText}>Skip</Text>
-          </TouchableOpacity>
+          {fullFlow ? (
+            <View style={styles.iconBtn} />
+          ) : (
+            <TouchableOpacity onPress={handleSkip} style={styles.skipBtn} accessibilityLabel="Skip">
+              <Text style={styles.skipText}>Skip</Text>
+            </TouchableOpacity>
+          )}
         </View>
 
         <ScrollView
@@ -374,7 +423,7 @@ export function OnboardingModal({ visible, onClose }: OnboardingModalProps) {
         <TouchableOpacity
           style={[styles.continueBtn, { marginBottom: Math.max(insets.bottom, 12) }, validateStep() !== null && styles.continueBtnOff]}
           onPress={handleContinue}
-          disabled={validateStep() !== null}
+          disabled={!fullFlow && validateStep() !== null}
           activeOpacity={0.85}
         >
           <Text style={styles.continueText}>{flow.indexOf(step) === flow.length - 1 ? 'Done' : 'Continue'}</Text>
@@ -382,6 +431,16 @@ export function OnboardingModal({ visible, onClose }: OnboardingModalProps) {
         </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
+  );
+
+  if (embedded) {
+    if (!visible) return null;
+    return <View style={{ flex: 1 }}>{body}</View>;
+  }
+
+  return (
+    <Modal visible={visible} animationType="slide" transparent={false} onRequestClose={leaveQuestion}>
+      {body}
     </Modal>
   );
 }

@@ -11,12 +11,24 @@ interface PaywallModalProps {
   visible: boolean;
   onClose: () => void;
   reason?: PaywallReason;
+  locked?: boolean;
+  embedded?: boolean;
+  calorieTarget?: number;
+  onChangeAnswers?: () => void;
 }
 
 const PRIVACY_URL = 'https://senthilmkm.github.io/CalSnapAI/privacy.html';
 const TERMS_URL = 'https://senthilmkm.github.io/CalSnapAI/terms.html';
 
-export const PaywallModal: React.FC<PaywallModalProps> = ({ visible, onClose, reason = 'upgrade' }) => {
+export const PaywallModal: React.FC<PaywallModalProps> = ({
+  visible,
+  onClose,
+  reason = 'upgrade',
+  locked = false,
+  embedded = false,
+  calorieTarget,
+  onChangeAnswers,
+}) => {
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
   const trialPhotoHeight = Math.round(Math.min(280, Math.max(150, windowHeight * 0.3)));
@@ -85,6 +97,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({ visible, onClose, re
           const prodId = (proEntitlement?.productIdentifier || '').toLowerCase();
           const tier = prodId.includes('yearly') || prodId.includes('annual') || selectedPlan === 'annual' ? 'annual' : 'monthly';
           setProfile({ is_pro_subscriber: true, subscription_tier: tier });
+          useAppStore.getState().commitPendingGoal();
           const trialDays = selectedPlan === 'annual' ? pricingConfig.annual.trial_days : pricingConfig.monthly.trial_days;
           const period = String(proEntitlement?.periodType || '');
           Alert.alert(
@@ -121,12 +134,13 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({ visible, onClose, re
           const prodId = (proEntitlement?.productIdentifier || '').toLowerCase();
           const tier = prodId.includes('yearly') || prodId.includes('annual') ? 'annual' : 'monthly';
           setProfile({ is_pro_subscriber: true, subscription_tier: tier });
+          useAppStore.getState().commitPendingGoal();
           Alert.alert('Purchases Restored', 'Your CalSnap Pro access has been restored!');
           onClose();
           return;
         }
       }
-      Alert.alert('No Purchases Found', 'We could not find an active subscription for this Apple ID.');
+      Alert.alert('No active subscription found.');
     } catch (e: any) {
       Alert.alert('Restore Failed', e.message || 'Unable to restore purchases at this time.');
     } finally {
@@ -175,29 +189,36 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({ visible, onClose, re
     : `${pricingConfig.monthly.trial_days} days free, then ${monthlyPrice} per month. Cancel anytime.`;
 
   if (isTrialScreen) {
-    return (
-      <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
+    const calorieLine = locked && typeof calorieTarget === 'number' && calorieTarget > 0
+      ? `Your target is ${Math.round(calorieTarget).toLocaleString('en-US')} calories a day.`
+      : null;
+    const trialTree = (
         <View style={styles.container}>
-          <TouchableOpacity
-            style={[styles.backCircle, { top: insets.top + 8 }]}
-            onPress={onClose}
-            accessibilityLabel="Back"
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          >
-            <ChevronLeft size={22} color="#0F172A" />
-          </TouchableOpacity>
+          {locked ? null : (
+            <TouchableOpacity
+              style={[styles.backCircle, { top: insets.top + 8 }]}
+              onPress={onClose}
+              accessibilityLabel="Back"
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            >
+              <ChevronLeft size={22} color="#0F172A" />
+            </TouchableOpacity>
+          )}
           <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.trialScroll, { paddingBottom: 16 }]} showsVerticalScrollIndicator={false}>
-            <View style={{ height: insets.top + 52 }} />
-            {savedPhoto?.image_uri ? (
+            <View style={{ height: insets.top + (locked ? 24 : 52) }} />
+            {!locked && savedPhoto?.image_uri ? (
               <Image
                 source={{ uri: savedPhoto.image_uri }}
                 style={[styles.trialPhoto, { height: trialPhotoHeight }]}
                 resizeMode="contain"
               />
             ) : null}
-            <Text style={styles.trialHeadline}>Start your 7-day free trial to continue</Text>
-            <Text style={styles.trialSub}>You pay nothing today. Cancel in Apple subscriptions.</Text>
-            <Text style={styles.trialSub}>A barcode, Quick Add, staple, or another photo uses this trial. Meals already saved stay on this phone.</Text>
+            {calorieLine ? <Text style={styles.trialHeadline}>{calorieLine}</Text> : null}
+            <Text style={styles.trialHeadline}>Start your 7-day free trial</Text>
+            <Text style={styles.trialSub}>You pay nothing today. Cancel anytime in Apple subscriptions.</Text>
+            {locked ? null : (
+              <Text style={styles.trialSub}>A photo, barcode, Quick Add, or staple starts a 7-day free trial. You pay nothing today. Meals already saved stay on this phone.</Text>
+            )}
 
             <TouchableOpacity
               style={[styles.trialPlan, selectedPlan === 'annual' && styles.trialPlanOn]}
@@ -231,11 +252,33 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({ visible, onClose, re
               )}
             </TouchableOpacity>
             <Text style={styles.trialFine}>{priceLine}</Text>
+            {locked && onChangeAnswers ? (
+              <TouchableOpacity
+                style={styles.changeAnswers}
+                onPress={() => {
+                  if (loading || restoring) return;
+                  onChangeAnswers();
+                }}
+                accessibilityLabel="Change my answers"
+              >
+                <Text style={styles.changeAnswersText}>Change my answers</Text>
+              </TouchableOpacity>
+            ) : null}
           </ScrollView>
           <View style={[styles.legalDock, { paddingBottom: Math.max(insets.bottom, 12) }]}>
             {legalRow}
           </View>
         </View>
+    );
+    if (embedded) return trialTree;
+    return (
+      <Modal
+        visible={visible}
+        animationType="slide"
+        presentationStyle="fullScreen"
+        onRequestClose={locked ? () => {} : onClose}
+      >
+        {trialTree}
       </Modal>
     );
   }
@@ -496,6 +539,16 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 12,
     paddingHorizontal: 28,
+  },
+  changeAnswers: {
+    marginTop: 8,
+    alignItems: 'center',
+    paddingVertical: 12,
+  },
+  changeAnswersText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#4F46E5',
   },
   closeBtn: {
     position: 'absolute',

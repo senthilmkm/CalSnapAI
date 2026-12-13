@@ -1,10 +1,8 @@
-const { normalizeQuota } = require('./freeTier');
-
 const TRIAL_REMINDER_ID = 'calsnap-trial-reminder';
 const TRIAL_REMINDER_KIND = 'trial-reminder';
 const TRIAL_REMINDER_COPY = {
-  title: 'Your plate is saved',
-  body: 'The next photo starts a 7-day trial. Nothing is due today.',
+  title: '',
+  body: '',
 };
 const REMINDER_HOUR = 8;
 const MIN_LEAD_MS = 12 * 60 * 60 * 1000;
@@ -22,14 +20,8 @@ function nextTrialReminderAt(now) {
   return candidate;
 }
 
-function shouldScheduleTrialReminder(params) {
-  if (!params || params.isPro === true) return false;
-  if (params.permissionGranted !== true) return false;
-  if (params.quotaReady === false) return false;
-  const quota = normalizeQuota(params.quota);
-  if (quota.trialReminderSent) return false;
-  if (quota.lifetimeLogs < 1) return false;
-  return true;
+function shouldScheduleTrialReminder(_params) {
+  return false;
 }
 
 function proAccessVerdict(info) {

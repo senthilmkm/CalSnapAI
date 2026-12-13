@@ -165,12 +165,38 @@ function lifetimeLimitFromConfig(config) {
   return Math.floor(n);
 }
 
+function customerInfoAccess(info) {
+  if (!info || !info.entitlements || !info.entitlements.active || typeof info.entitlements.active !== 'object') {
+    return 'unknown';
+  }
+  if (info.entitlements.active.pro_access) return 'pro';
+  return 'free';
+}
+
+function hardPaywallRoute(input) {
+  const savedPro = !!(input && input.isPro);
+  const access = input && (input.revenueCat === 'pro' || input.revenueCat === 'free' || input.revenueCat === 'unknown')
+    ? input.revenueCat
+    : 'unknown';
+  const meals = Math.max(0, Math.floor(Number(input && input.mealsCount) || 0));
+  const logs = Math.max(0, Math.floor(Number(input && input.lifetimeLogs) || 0));
+  const pending = !!(input && input.pendingGoal);
+  const completed = !!(input && input.onboardingCompleted);
+  const redo = !!(input && input.redoGoal);
+
+  if (access === 'pro') return 'today';
+  if (savedPro && access !== 'free') return 'today';
+  if (meals >= 1 || logs >= 1) return 'today';
+  if (access !== 'free') return 'checking';
+  if (pending) return 'paywall';
+  if (redo) return 'intro';
+  if (completed) return 'paywall';
+  return 'intro';
+}
+
 function foodLogAccess(params) {
   if (params && params.isPro) return { allowed: true, reason: 'pro' };
   if (!params || params.quotaReady === false) return { allowed: false, reason: 'pending' };
-  if (params.kind === 'photo' && params.freePhotoUsed !== true) {
-    return { allowed: true, reason: 'free_photo' };
-  }
   return { allowed: false, reason: 'trial' };
 }
 
@@ -223,7 +249,7 @@ function withLaunchPrompt(quota, today) {
 function paywallCopy(reason, config) {
   const days = (config && config.annual && config.annual.trial_days) || (config && config.monthly && config.monthly.trial_days) || 7;
   const free = (config && config.free_tier) || {};
-  const detail = free.limit_detail || 'Your first food photo is saved. The next food log starts the 7-day free trial. You pay nothing today. Then $29.99/year or $9.99/month. Cancel anytime before the trial ends.';
+  const detail = free.limit_detail || 'A photo, barcode, Quick Add, or staple starts a 7-day free trial. You pay nothing today. Then $29.99/year or $9.99/month. Cancel anytime in Apple subscriptions before the trial ends.';
   const library = {
     launch: {
       headline: free.launch_headline || 'Start your 7-day free trial',
@@ -243,11 +269,11 @@ function paywallCopy(reason, config) {
     },
     free_logs_used: {
       headline: free.free_logs_headline || 'Start your 7-day free trial',
-      subheadline: free.free_logs_subheadline || 'Your first food photo is saved. The next food log starts the trial. You pay nothing today.',
+      subheadline: free.free_logs_subheadline || 'A photo, barcode, Quick Add, or staple starts the trial. You pay nothing today.',
     },
     trial_required: {
       headline: free.trial_required_headline || 'Start your 7-day free trial',
-      subheadline: free.trial_required_subheadline || 'Your first food photo is saved. The next food log starts the trial. You pay nothing today.',
+      subheadline: free.trial_required_subheadline || 'A photo, barcode, Quick Add, or staple starts the trial. You pay nothing today.',
     },
   };
   const chosen = library[reason] || library.upgrade;
@@ -302,4 +328,6 @@ module.exports = {
   withLaunchPrompt,
   paywallCopy,
   getActivePlanLabel,
+  customerInfoAccess,
+  hardPaywallRoute,
 };

@@ -40,7 +40,19 @@ export function foodLogAccess(params?: {
   quotaReady?: boolean;
   kind?: 'photo' | 'other';
   freePhotoUsed?: boolean;
-}): { allowed: boolean; reason: 'pro' | 'pending' | 'trial' | 'free_photo' };
+}): { allowed: boolean; reason: 'pro' | 'pending' | 'trial' };
+export type RevenueCatAccess = 'pro' | 'free' | 'unknown';
+export type HardPaywallRoute = 'today' | 'checking' | 'intro' | 'paywall';
+export function customerInfoAccess(info: unknown): RevenueCatAccess;
+export function hardPaywallRoute(input?: {
+  isPro?: boolean;
+  mealsCount?: number;
+  lifetimeLogs?: number;
+  revenueCat?: RevenueCatAccess | string;
+  pendingGoal?: unknown;
+  onboardingCompleted?: boolean;
+  redoGoal?: boolean;
+}): HardPaywallRoute;
 export function canUseLifetimeLog(params: {
   isPro?: boolean;
   quota?: unknown;

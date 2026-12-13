@@ -79,7 +79,7 @@ export function StaplesBar({ selectedDateStr }: StaplesBarProps) {
       deleteMeal(recentLoggedMealId);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       const stillFree = !useAppStore.getState().profile.is_pro_subscriber;
-      setToastMessage(stillFree ? 'Removed. That free log stays used.' : null);
+      setToastMessage(stillFree ? 'Removed.' : null);
       setRecentLoggedMealId(null);
       if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
       if (stillFree) {

@@ -97,6 +97,19 @@ export interface UserProfile {
   has_consented_ai_data_sharing?: boolean;
   has_seen_welcome_card?: boolean;
   streak_freeze_saved_recently?: boolean;
+  pending_goal?: {
+    current_weight_kg: number;
+    target_weight_lbs: number;
+    weight_goal: 'Lose Weight' | 'Maintain' | 'Build Muscle';
+    cultural_preset: 'Standard' | 'Indian Homestyle' | 'East Asian' | 'Middle Eastern' | 'Latin American';
+    weight_unit: 'lbs' | 'kg';
+    daily_calories: number;
+    daily_protein_g: number;
+    daily_carbs_g: number;
+    daily_fat_g: number;
+    target_date?: string;
+  } | null;
+  redo_goal?: boolean;
   current_weight_kg?: number;
   weight_history?: WeightEntry[];
   is_fasting?: boolean;
