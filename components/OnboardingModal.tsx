@@ -337,6 +337,9 @@ export function OnboardingModal({
           {editingSavedGoal ? (
             <Text style={styles.editNote}>Your daily calorie target stays as it is.</Text>
           ) : null}
+          {fullFlow && step === 1 ? (
+            <Text style={styles.editNote}>These answers set your daily calorie target.</Text>
+          ) : null}
 
           {step === 1 && weightGoal ? (
             <View style={styles.sampleWrap}>

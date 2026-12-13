@@ -16,7 +16,7 @@ export function FirstOpenDemo({ onContinue }: { onContinue: () => void }) {
       </View>
       <View style={styles.copy}>
         <Text style={styles.title}>Snap a meal. See the calories.</Text>
-        <Text style={styles.body}>Take a photo of your plate. The calories, protein, carbs, and fat appear.</Text>
+        <Text style={styles.body}>A few questions set your daily calorie target. Then a 7-day free trial. After that, a photo shows the calories, protein, carbs, and fat.</Text>
       </View>
       <TouchableOpacity style={styles.snapBtn} onPress={onContinue} activeOpacity={0.85} accessibilityLabel="Continue">
         <Text style={styles.snapText}>Continue</Text>

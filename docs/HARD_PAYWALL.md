@@ -23,7 +23,7 @@ Skip means Today opens and this flow never appears.
 
 Everyone else waits until RevenueCat has answered.
 
-- RevenueCat has not answered yet, the saved profile is not Pro, and there is no saved meal and `lifetimeLogs` is 0: show **Checking your subscription**, **Try again**, and **Restore**. Do not open Today. Do not open screen 1 yet. A reinstalled subscriber looks like this until RevenueCat answers. **Try again** reads RevenueCat once more. A new phone with no network stays on this screen.
+- RevenueCat has not answered yet, the saved profile is not Pro, and there is no saved meal and `lifetimeLogs` is 0: show **Checking your subscription**, **This stays until the subscription check finishes.**, **Try again**, and **Restore**. Do not open Today. Do not open screen 1 yet. A reinstalled subscriber looks like this until RevenueCat answers. **Try again** reads RevenueCat once more. A new phone with no network stays on this screen.
 - RevenueCat answered, there is no `pro_access`, there is no saved meal, and `lifetimeLogs` is 0: start the flow below.
 - That person already finished the six questions on an older open (`has_completed_onboarding` is true) and never saved a meal: skip screen 1 and the questions. Open the trial screen and show the calorie target already saved. **Change my answers** still goes to question 1.
 
@@ -36,8 +36,8 @@ Sign in with Apple does not grant Pro and is not part of this flow. The person c
 ## Straight path
 
 1. They open the app.
-2. Screen 1. Title: **Snap a meal. See the calories.** Body: **Take a photo of your plate. The calories, protein, carbs, and fat appear.** Button: **Continue**. There is no **Not now**. No screen says a first photo, a first meal, or a snap is free.
-3. Question 1: **What is your goal?** Lose Weight, Maintain, or Build Muscle.
+2. Screen 1. Title: **Snap a meal. See the calories.** Body: **A few questions set your daily calorie target. Then a 7-day free trial. After that, a photo shows the calories, protein, carbs, and fat.** Button: **Continue**. There is no **Not now**. No screen says a first photo, a first meal, or a snap is free.
+3. Question 1: **What is your goal?** One line: **These answers set your daily calorie target.** Lose Weight, Maintain, or Build Muscle.
 4. Question 2: **What is your sex?**
 5. Question 3: **How old are you?**
 6. Question 4: **How tall are you?**

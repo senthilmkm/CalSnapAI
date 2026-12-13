@@ -121,6 +121,7 @@ export function HardPaywallGate() {
     screen = (
       <View style={[styles.checking, { paddingTop: insets.top + 48, paddingBottom: Math.max(insets.bottom, 24) }]}>
         <Text style={styles.checkingTitle}>Checking your subscription</Text>
+        <Text style={styles.checkingBody}>This stays until the subscription check finishes.</Text>
         <TouchableOpacity style={styles.primary} onPress={tryAgain} disabled={busy} accessibilityLabel="Try again">
           <Text style={styles.primaryText}>Try again</Text>
         </TouchableOpacity>
@@ -192,6 +193,13 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#0F172A',
     textAlign: 'center',
+  },
+  checkingBody: {
+    fontSize: 16,
+    fontWeight: '400',
+    color: '#64748B',
+    textAlign: 'center',
+    marginTop: 8,
     marginBottom: 28,
   },
   primary: {

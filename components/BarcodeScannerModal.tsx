@@ -377,7 +377,7 @@ export function BarcodeScannerModal({ visible, onClose, onMealLogged, onRequireP
 
                   <View style={styles.freeBadge}>
                     <ShieldCheck size={14} color="#10B981" />
-                    <Text style={styles.freeBadgeText}>100% Free • OpenFoodFacts Database</Text>
+                    <Text style={styles.freeBadgeText}>OpenFoodFacts Public Database</Text>
                   </View>
                 </View>
               </CameraView>
