@@ -1,5 +1,11 @@
 import * as Notifications from 'expo-notifications';
 import { NotificationSettings } from '../types/nutrition';
+import {
+  TRIAL_REMINDER_COPY,
+  TRIAL_REMINDER_ID,
+  TRIAL_REMINDER_KIND,
+  trialReminderDateToKeep,
+} from './trialReminder';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -23,9 +29,49 @@ export async function requestNotificationPermissions(): Promise<boolean> {
   return finalStatus === 'granted';
 }
 
+export async function cancelTrialReminder(): Promise<void> {
+  try {
+    await Notifications.cancelScheduledNotificationAsync(TRIAL_REMINDER_ID);
+  } catch {
+    // Already gone, or notifications are unavailable on this device.
+  }
+}
+
+export async function scheduleTrialReminder(when: Date): Promise<void> {
+  await cancelTrialReminder();
+  await Notifications.scheduleNotificationAsync({
+    identifier: TRIAL_REMINDER_ID,
+    content: {
+      title: TRIAL_REMINDER_COPY.title,
+      body: TRIAL_REMINDER_COPY.body,
+      sound: true,
+      data: { kind: TRIAL_REMINDER_KIND },
+    },
+    trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.DATE,
+      date: when,
+    },
+  });
+}
+
 export async function scheduleMealReminders(settings: NotificationSettings): Promise<void> {
-  // Cancel existing scheduled notifications
+  let restoreAt: Date | null = null;
+  try {
+    const existing = await Notifications.getAllScheduledNotificationsAsync();
+    restoreAt = trialReminderDateToKeep(existing, new Date());
+  } catch {
+    restoreAt = null;
+  }
+
   await Notifications.cancelAllScheduledNotificationsAsync();
+
+  if (restoreAt) {
+    try {
+      await scheduleTrialReminder(restoreAt);
+    } catch {
+      // The one-time flag stays set. A missed restore is not sent again.
+    }
+  }
 
   if (!settings.master_enabled) return;
 

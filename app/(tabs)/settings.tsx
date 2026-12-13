@@ -7,6 +7,7 @@ import * as Haptics from 'expo-haptics';
 import Purchases from 'react-native-purchases';
 import { useAppStore } from '../../services/storage';
 import { scheduleMealReminders } from '../../services/notifications';
+import { syncTrialReminder } from '../../services/trialReminderSync';
 import { FAQAccordion } from '../../components/FAQAccordion';
 import { PaywallModal } from '../../components/PaywallModal';
 import { getActivePlanLabel as formatActivePlanLabel } from '../../services/freeTier';
@@ -19,6 +20,14 @@ const PRESET_TIMES: Record<'breakfast' | 'lunch' | 'dinner', string[]> = {
   lunch: ['11:30', '12:00', '12:30', '13:00', '13:30', '14:00'],
   dinner: ['18:00', '18:30', '19:00', '19:30', '20:00', '20:30'],
 };
+
+function applyMealReminders(next: Parameters<typeof scheduleMealReminders>[0]) {
+  scheduleMealReminders(next)
+    .catch(() => {})
+    .then(() => {
+      syncTrialReminder().catch(() => {});
+    });
+}
 
 export default function SettingsScreen() {
   const [paywallVisible, setPaywallVisible] = useState(false);
@@ -79,27 +88,27 @@ export default function SettingsScreen() {
 
   const handleToggleMasterNotifs = (val: boolean) => {
     updateNotifs({ master_enabled: val });
-    scheduleMealReminders({ ...notifications, master_enabled: val });
+    applyMealReminders({ ...notifications, master_enabled: val });
   };
 
   const handleToggleBreakfast = (val: boolean) => {
     updateNotifs({ breakfast_reminder: val });
-    scheduleMealReminders({ ...notifications, breakfast_reminder: val });
+    applyMealReminders({ ...notifications, breakfast_reminder: val });
   };
 
   const handleToggleLunch = (val: boolean) => {
     updateNotifs({ lunch_reminder: val });
-    scheduleMealReminders({ ...notifications, lunch_reminder: val });
+    applyMealReminders({ ...notifications, lunch_reminder: val });
   };
 
   const handleToggleDinner = (val: boolean) => {
     updateNotifs({ dinner_reminder: val });
-    scheduleMealReminders({ ...notifications, dinner_reminder: val });
+    applyMealReminders({ ...notifications, dinner_reminder: val });
   };
 
   const handleToggleStreakProtection = (val: boolean) => {
     updateNotifs({ streak_protection_alert: val });
-    scheduleMealReminders({ ...notifications, streak_protection_alert: val });
+    applyMealReminders({ ...notifications, streak_protection_alert: val });
   };
 
   const handleOpenTimePicker = (mealKey: 'breakfast' | 'lunch' | 'dinner', currentVal: string) => {
@@ -120,7 +129,7 @@ export default function SettingsScreen() {
     }
     const timeKey = `${timePickerMeal}_time` as const;
     updateNotifs({ [timeKey]: trimmed });
-    scheduleMealReminders({ ...notifications, [timeKey]: trimmed });
+    applyMealReminders({ ...notifications, [timeKey]: trimmed });
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setTimePickerMeal(null);
   };

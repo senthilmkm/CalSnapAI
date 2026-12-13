@@ -5,6 +5,7 @@ export interface MealQuota {
   lastLogTimestamp: string;
   lastLaunchPaywallDay: string;
   launchPaywallSeen: boolean;
+  trialReminderSent: boolean;
 }
 
 export type PaywallReason = 'launch' | 'second_meal' | 'feature' | 'upgrade' | 'free_logs_used' | 'trial_required';

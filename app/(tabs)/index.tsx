@@ -18,6 +18,7 @@ import { AnimatedHourglass } from '../../components/AnimatedHourglass';
 import { MealRecord } from '../../types/nutrition';
 import { PaywallReason } from '../../services/freeTier';
 import { describeDayStability } from '../../services/dayStability';
+import { consumeTrialReminderOpen, peekTrialReminderOpen, subscribeTrialReminderOpen } from '../../services/trialReminder';
 
 export default function TodayDashboardScreen() {
   const [paywallVisible, setPaywallVisible] = useState(false);
@@ -157,6 +158,22 @@ export default function TodayDashboardScreen() {
     onboardingModeRef.current = 'editor';
     setOnboardingModalVisible(true);
   }, [storageReady, profile.goal_setup_pending, profile.has_completed_onboarding, profile.is_pro_subscriber, meals.length]);
+
+  useEffect(() => {
+    if (!storageReady) return;
+    const openIfRequested = () => {
+      if (!peekTrialReminderOpen()) return;
+      if (useAppStore.getState().profile.is_pro_subscriber) {
+        consumeTrialReminderOpen();
+        return;
+      }
+      if (demoVisible || onboardingModalVisible) return;
+      consumeTrialReminderOpen();
+      openPaywall('trial_required');
+    };
+    openIfRequested();
+    return subscribeTrialReminderOpen(openIfRequested);
+  }, [storageReady, profile.is_pro_subscriber, demoVisible, onboardingModalVisible]);
 
   const formatRoadmapDate = (dateStr?: string) => {
     if (!dateStr) return '';

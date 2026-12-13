@@ -31,6 +31,7 @@ import { PaywallModal } from '../../components/PaywallModal';
 import { BarcodeScannerModal } from '../../components/BarcodeScannerModal';
 import { AIDataConsentModal } from '../../components/AIDataConsentModal';
 import { sendInstantAsyncMealNotification } from '../../services/notifications';
+import { syncTrialReminder } from '../../services/trialReminderSync';
 import pricingConfig from '../../config/pricing.json';
 
 export default function SnapScreen() {
@@ -357,6 +358,7 @@ export default function SnapScreen() {
       if (gate.reason === 'free') {
         setPaywallReason('trial_required');
         setPaywallVisible(true);
+        syncTrialReminder({ knownFree: true }).catch(() => {});
       }
 
     } catch (err: any) {

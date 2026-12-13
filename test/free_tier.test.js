@@ -35,7 +35,7 @@ assert.strictEqual(localDayKey(now), '2026-11-13');
 assert.strictEqual(localDayKey(now.toISOString()), '2026-11-13');
 
 // empty + normalize
-assert.deepStrictEqual(emptyQuota(), { day: '', count: 0, lifetimeLogs: 0, lastLogTimestamp: '', lastLaunchPaywallDay: '', launchPaywallSeen: false });
+assert.deepStrictEqual(emptyQuota(), { day: '', count: 0, lifetimeLogs: 0, lastLogTimestamp: '', lastLaunchPaywallDay: '', launchPaywallSeen: false, trialReminderSent: false });
 assert.strictEqual(normalizeQuota({ lifetimeLogs: 'nope' }).lifetimeLogs, 0);
 assert.strictEqual(normalizeQuota({ lifetimeLogs: -3 }).lifetimeLogs, 0);
 assert.strictEqual(normalizeQuota({ lifetimeLogs: 2.8 }).lifetimeLogs, 2);

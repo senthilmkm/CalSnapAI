@@ -93,6 +93,7 @@ interface AppState {
   consumeFreeMealLog: () => { allowed: boolean; reason: 'pro' | 'free' | 'limit' | 'pending' };
   consumeFreePhoto: () => { allowed: boolean; reason: 'pro' | 'free' | 'limit' | 'pending' };
   markLaunchPaywallShown: () => void;
+  markTrialReminderSent: () => void;
   dismissWelcomeCard: () => void;
 
   // Derived Calculations
@@ -150,6 +151,7 @@ const EMPTY_MEAL_QUOTA: MealQuota = {
   lastLogTimestamp: '',
   lastLaunchPaywallDay: '',
   launchPaywallSeen: false,
+  trialReminderSent: false,
 };
 
 function resolvedMealQuota(mealQuota: MealQuota | undefined, profile: UserProfile, now: Date): MealQuota {
@@ -802,6 +804,13 @@ export const useAppStore = create<AppState>()(
         set((state) => {
           const base = resolvedMealQuota(state.mealQuota, state.profile, now);
           return { mealQuota: withLaunchPrompt(base, localDayKey(now)) };
+        });
+      },
+
+      markTrialReminderSent: () => {
+        set((state) => {
+          const base = resolvedMealQuota(state.mealQuota, state.profile, new Date());
+          return { mealQuota: { ...base, trialReminderSent: true } };
         });
       },
 

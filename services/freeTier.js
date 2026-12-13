@@ -23,6 +23,7 @@ function emptyQuota() {
     lastLogTimestamp: '',
     lastLaunchPaywallDay: '',
     launchPaywallSeen: false,
+    trialReminderSent: false,
   };
 }
 
@@ -50,6 +51,7 @@ function normalizeQuota(raw) {
     lifetimeLogs: readLifetime(raw),
     lastLaunchPaywallDay: typeof raw.lastLaunchPaywallDay === 'string' ? raw.lastLaunchPaywallDay : '',
     launchPaywallSeen: raw.launchPaywallSeen === true,
+    trialReminderSent: raw.trialReminderSent === true,
   };
 }
 
@@ -115,6 +117,7 @@ function stricterQuota(ledger, profileQuota, now) {
     lifetimeLogs: Math.max(a.lifetimeLogs, b.lifetimeLogs),
     lastLaunchPaywallDay: a.lastLaunchPaywallDay || b.lastLaunchPaywallDay || '',
     launchPaywallSeen: a.launchPaywallSeen === true || b.launchPaywallSeen === true,
+    trialReminderSent: a.trialReminderSent === true || b.trialReminderSent === true,
   };
 }
 

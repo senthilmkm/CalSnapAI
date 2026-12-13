@@ -61,6 +61,7 @@ function serializeQuota(quota) {
     lastLogTimestamp: q.lastLogTimestamp,
     lastLaunchPaywallDay: q.lastLaunchPaywallDay,
     launchPaywallSeen: q.launchPaywallSeen === true,
+    trialReminderSent: q.trialReminderSent === true,
   });
 }
 

@@ -5,6 +5,7 @@ export interface MealQuotaRecord {
   lastLogTimestamp: string;
   lastLaunchPaywallDay: string;
   launchPaywallSeen: boolean;
+  trialReminderSent: boolean;
 }
 
 export interface QuotaAdapter {

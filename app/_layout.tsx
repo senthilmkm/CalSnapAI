@@ -1,10 +1,12 @@
-import React, { useEffect, useState } from 'react';
-import { Stack } from 'expo-router';
+import React, { useEffect, useRef, useState } from 'react';
+import { Stack, router } from 'expo-router';
 import { Platform } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import Purchases from 'react-native-purchases';
 import { useAppStore } from '../services/storage';
 import { createSecureStoreAdapter, restoreMealQuota } from '../services/secureQuota';
+import { cancelTrialReminder } from '../services/notifications';
+import { installTrialReminderListener, markPurchasesConfigured, syncTrialReminder } from '../services/trialReminderSync';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -13,6 +15,8 @@ const REVENUECAT_PUBLIC_KEY = 'appl_ESiuNWKJXRZSzKvlrDYqeSWTfZp';
 export default function RootLayout() {
   const setProfile = useAppStore((state) => state.setProfile);
   const [quotaReady, setQuotaReady] = useState(false);
+  const quotaReadyRef = useRef(false);
+  quotaReadyRef.current = quotaReady;
 
   useEffect(() => {
     let active = true;
@@ -25,9 +29,26 @@ export default function RootLayout() {
         if (!active) return;
         setQuotaReady(true);
         SplashScreen.hideAsync().catch(() => {});
+        syncTrialReminder().catch(() => {});
       });
     return () => {
       active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    const removeListener = installTrialReminderListener(() => {
+      if (!quotaReadyRef.current) return;
+      router.navigate('/');
+    });
+    const unsub = useAppStore.subscribe((state, prev) => {
+      if (state.profile.is_pro_subscriber && prev && !prev.profile.is_pro_subscriber) {
+        cancelTrialReminder().catch(() => {});
+      }
+    });
+    return () => {
+      removeListener();
+      unsub();
     };
   }, []);
 
@@ -36,6 +57,8 @@ export default function RootLayout() {
     if (Platform.OS === 'ios') {
       try {
         Purchases.configure({ apiKey: REVENUECAT_PUBLIC_KEY });
+        markPurchasesConfigured();
+        syncTrialReminder().catch(() => {});
 
         // Listen for subscription status updates
         Purchases.addCustomerInfoUpdateListener((info) => {
@@ -45,6 +68,7 @@ export default function RootLayout() {
           const prodId = (proEntitlement.productIdentifier || '').toLowerCase();
           const tier = prodId.includes('yearly') || prodId.includes('annual') ? 'annual' : 'monthly';
           setProfile({ is_pro_subscriber: true, subscription_tier: tier });
+          cancelTrialReminder().catch(() => {});
         });
       } catch (e) {
         console.warn('RevenueCat SDK Initialization Warning:', e);
