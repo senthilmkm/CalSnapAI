@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -8,6 +8,7 @@ import {
   TextInput,
   ScrollView,
   Alert,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
@@ -34,11 +35,21 @@ export function MacroCalculatorModal({ visible, onClose }: MacroCalculatorModalP
   const [heightFeet, setHeightFeet] = useState('5');
   const [heightInches, setHeightInches] = useState('10');
   const weightUnit = goals.weight_unit || 'lbs';
+  const [heightUnit, setHeightUnit] = useState<'ft' | 'cm'>(weightUnit === 'kg' ? 'cm' : 'ft');
+  const [heightCmInput, setHeightCmInput] = useState('178');
   const [weightInput, setWeightInput] = useState(weightUnit === 'kg' ? '75' : '165');
   const [activity, setActivity] = useState<'Sedentary' | 'Light' | 'Moderate' | 'Very Active'>('Light');
   const [weightGoal, setWeightGoal] = useState<'Lose Weight' | 'Maintain' | 'Build Muscle'>('Lose Weight');
 
   const [step, setStep] = useState<1 | 2>(1); // 1 = Form Inputs, 2 = Results
+  const pendingAlertRef = useRef<{ title: string; message: string } | null>(null);
+
+  const flushPendingAlert = () => {
+    const next = pendingAlertRef.current;
+    if (!next) return;
+    pendingAlertRef.current = null;
+    Alert.alert(next.title, next.message);
+  };
 
   React.useEffect(() => {
     if (!profile.current_weight_kg) return;
@@ -57,7 +68,9 @@ export function MacroCalculatorModal({ visible, onClose }: MacroCalculatorModalP
 
     // Convert height to cm. Mifflin-St Jeor uses kilograms inside the formula.
     const totalInches = ftVal * 12 + inVal;
-    const heightCm = totalInches * 2.54;
+    const heightCm = heightUnit === 'cm'
+      ? Math.max(90, Math.min(245, parseFloat(heightCmInput) || 178))
+      : totalInches * 2.54;
     const weightKg = weightUnit === 'kg' ? enteredWeight : enteredWeight / 2.20462;
 
     // 1. Base Metabolic Rate (BMR) - Mifflin-St Jeor
@@ -96,6 +109,7 @@ export function MacroCalculatorModal({ visible, onClose }: MacroCalculatorModalP
   const results = calculateMacros();
 
   const handleApplyResults = () => {
+    Keyboard.dismiss();
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     updateGoals({
       daily_calories: results.targetCalories,
@@ -104,16 +118,19 @@ export function MacroCalculatorModal({ visible, onClose }: MacroCalculatorModalP
       daily_fat_g: results.fatG,
       weight_goal: weightGoal,
     });
-    Alert.alert(
-      'Target Updated! 🎯',
-      `Your daily goal has been set to ${results.targetCalories} kcal (${results.proteinG}g Protein, ${results.carbsG}g Carbs, ${results.fatG}g Fat).`
-    );
+    pendingAlertRef.current = {
+      title: 'Target Updated',
+      message: `Your daily goal has been set to ${results.targetCalories} kcal (${results.proteinG}g Protein, ${results.carbsG}g Carbs, ${results.fatG}g Fat).`,
+    };
     onClose();
     setStep(1);
+    if (Platform.OS !== 'ios') {
+      setTimeout(flushPendingAlert, 50);
+    }
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent>
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose} onDismiss={flushPendingAlert}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.modalOverlay}
@@ -139,7 +156,7 @@ export function MacroCalculatorModal({ visible, onClose }: MacroCalculatorModalP
             </Text>
           </View>
 
-          <ScrollView style={{ maxHeight: 440 }} showsVerticalScrollIndicator={false}>
+          <ScrollView style={{ maxHeight: 440 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             {step === 1 ? (
               <View>
                 {/* Sex Selection */}
@@ -181,26 +198,65 @@ export function MacroCalculatorModal({ visible, onClose }: MacroCalculatorModalP
 
                 {/* Height Inputs */}
                 <Text style={styles.inputLabel}>Height</Text>
-                <View style={styles.rowTwoCol}>
-                  <View style={{ flex: 1 }}>
-                    <TextInput
-                      style={styles.input}
-                      keyboardType="numeric"
-                      value={heightFeet}
-                      onChangeText={setHeightFeet}
-                    />
-                    <Text style={styles.inputSub}>Feet</Text>
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <TextInput
-                      style={styles.input}
-                      keyboardType="numeric"
-                      value={heightInches}
-                      onChangeText={setHeightInches}
-                    />
-                    <Text style={styles.inputSub}>Inches</Text>
-                  </View>
+                <View style={[styles.toggleRow, { marginBottom: 8 }]}>
+                  {(['ft', 'cm'] as const).map((u) => (
+                    <TouchableOpacity
+                      key={u}
+                      style={[styles.toggleBtn, heightUnit === u && styles.toggleBtnActive]}
+                      onPress={() => {
+                        if (u === heightUnit) return;
+                        if (u === 'cm') {
+                          const ft = parseInt(heightFeet, 10) || 5;
+                          const inc = parseInt(heightInches, 10) || 10;
+                          setHeightCmInput(String(Math.round((ft * 12 + inc) * 2.54)));
+                        } else {
+                          const cm = parseFloat(heightCmInput) || 178;
+                          const totalIn = Math.round(cm / 2.54);
+                          setHeightFeet(String(Math.floor(totalIn / 12)));
+                          setHeightInches(String(totalIn % 12));
+                        }
+                        setHeightUnit(u);
+                      }}
+                    >
+                      <Text style={[styles.toggleText, heightUnit === u && styles.toggleTextActive]}>
+                        {u === 'ft' ? 'ft / in' : 'cm'}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
                 </View>
+                {heightUnit === 'cm' ? (
+                  <View style={{ marginBottom: 4 }}>
+                    <TextInput
+                      style={styles.input}
+                      keyboardType="numeric"
+                      value={heightCmInput}
+                      onChangeText={setHeightCmInput}
+                      maxLength={3}
+                    />
+                    <Text style={styles.inputSub}>Centimeters (cm)</Text>
+                  </View>
+                ) : (
+                  <View style={styles.rowTwoCol}>
+                    <View style={{ flex: 1 }}>
+                      <TextInput
+                        style={styles.input}
+                        keyboardType="numeric"
+                        value={heightFeet}
+                        onChangeText={setHeightFeet}
+                      />
+                      <Text style={styles.inputSub}>Feet</Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <TextInput
+                        style={styles.input}
+                        keyboardType="numeric"
+                        value={heightInches}
+                        onChangeText={setHeightInches}
+                      />
+                      <Text style={styles.inputSub}>Inches</Text>
+                    </View>
+                  </View>
+                )}
 
                 {/* Physical Activity Level */}
                 <Text style={styles.inputLabel}>Daily Activity Level</Text>

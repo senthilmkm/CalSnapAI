@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Alert, Dimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { FileText, Download, TrendingUp, Award, Flame, Zap, ChartPie } from 'lucide-react-native';
+import { FileText, Download, TrendingUp, Award, Flame, Zap, ChartPie, BarChart2, Lock } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useAppStore } from '../../services/storage';
 import { exportNutritionPDFReport, exportNutritionCSVReport } from '../../services/pdfExport';
@@ -139,12 +139,11 @@ export default function InsightsScreen() {
   const avgDailyFiber = fiberDays > 0 ? Math.round(totalRangeFiber / fiberDays) : null;
 
   const totalMacroGrams = totalRangeProtein + totalRangeCarbs + totalRangeFat;
-  const shareOf = (part: number) => (totalMacroGrams > 0 ? Math.round((part / totalMacroGrams) * 100) : 0);
-  const proteinPct = shareOf(totalRangeProtein);
-  const carbsPct = shareOf(totalRangeCarbs);
-  const fatPct = shareOf(totalRangeFat);
+  const proteinPct = totalMacroGrams > 0 ? Math.round((totalRangeProtein / totalMacroGrams) * 100) : 0;
+  const carbsPct = totalMacroGrams > 0 ? Math.round((totalRangeCarbs / totalMacroGrams) * 100) : 0;
+  const fatPct = totalMacroGrams > 0 ? Math.max(0, 100 - proteinPct - carbsPct) : 0;
 
-  // Weekly Net Deficit & Fat Loss Projection Math (Active Logged Days Logic - prevents ghost fasting bug)
+  // Weekly Calorie Pace (Active Logged Days Logic - prevents unlogged days skewing averages)
   const last7Days = getLastDays(7);
   const last7DaysSet = new Set(last7Days.map((d) => d.key));
   const last7DaysMeals = meals.filter((meal) => {
@@ -166,12 +165,28 @@ export default function InsightsScreen() {
   const dailyTarget = goals.daily_calories || 2000;
 
   const targetForLoggedDays = dailyTarget * loggedDaysCount;
-  const netDeficitSoFar = targetForLoggedDays - actual7DayConsumed;
-  const avgDailyDeficit = loggedDaysCount > 0 ? Math.round(netDeficitSoFar / loggedDaysCount) : 0;
-  const projectedWeeklyDeficit = avgDailyDeficit * 7;
-  const useKg = goals.weight_unit === 'kg';
-  const projectedWeeklyWeightChange = Math.max(0, Math.round((projectedWeeklyDeficit / (useKg ? 7700 : 3500)) * 100) / 100);
-  const weightUnitLabel = useKg ? 'kg' : 'lbs';
+  const avgDailyConsumed = loggedDaysCount > 0 ? Math.round(actual7DayConsumed / loggedDaysCount) : 0;
+  const avgDailyDelta = loggedDaysCount > 0 ? avgDailyConsumed - dailyTarget : 0;
+  const totalDeltaVsTarget = Math.round(actual7DayConsumed - targetForLoggedDays);
+
+  const isOnTrack =
+    loggedDaysCount > 0 &&
+    (goals.weight_goal === 'Build Muscle'
+      ? avgDailyDelta >= -150
+      : goals.weight_goal === 'Maintain'
+      ? Math.abs(avgDailyDelta) <= 150
+      : avgDailyDelta <= 100);
+
+  const outlookBadgeText =
+    loggedDaysCount === 0
+      ? 'Need Data'
+      : Math.abs(avgDailyDelta) <= 100
+      ? 'On Target'
+      : isOnTrack
+      ? 'On Track'
+      : avgDailyDelta > 0
+      ? 'Above Target'
+      : 'Under Target';
 
   const weekProtein = last7DaysMeals.reduce((acc, meal) => acc + (Number(meal.total_protein_g) || 0), 0);
   const avgWeekProtein = loggedDaysCount > 0 ? weekProtein / loggedDaysCount : 0;
@@ -201,31 +216,25 @@ export default function InsightsScreen() {
             <Award size={18} color="#4F46E5" />
             <Text style={styles.outlookTitle}>Weekly Transformation Outlook</Text>
           </View>
-          <View style={[styles.outlookBadge, netDeficitSoFar >= 0 && loggedDaysCount > 0 ? styles.outlookBadgeGood : styles.outlookBadgeNeutral]}>
-            <Text style={[styles.outlookBadgeText, netDeficitSoFar >= 0 && loggedDaysCount > 0 ? styles.outlookBadgeTextGood : styles.outlookBadgeTextNeutral]}>
-              {loggedDaysCount === 0 ? 'Need Data' : netDeficitSoFar >= 0 ? 'On Track 🔥' : 'Above Target ⚠️'}
+          <View style={[styles.outlookBadge, isOnTrack ? styles.outlookBadgeGood : styles.outlookBadgeNeutral]}>
+            <Text style={[styles.outlookBadgeText, isOnTrack ? styles.outlookBadgeTextGood : styles.outlookBadgeTextNeutral]}>
+              {outlookBadgeText}
             </Text>
           </View>
         </View>
 
-        {/* 2-Metric Health Row: Calorie Deficit/Fat Loss + Diet Quality */}
+        {/* 2-Metric Health Row: Avg Daily Intake vs Target + Diet Quality */}
         <View style={styles.outlookMetricsRow}>
-          {/* Metric 1: Deficit & Fat Loss */}
+          {/* Metric 1: Avg Daily Intake vs Target */}
           <View style={styles.outlookMetricCol}>
-            <Text style={styles.outlookMetricLabel}>Weekly Energy Pace</Text>
+            <Text style={styles.outlookMetricLabel}>Avg Daily Intake</Text>
             <Text style={styles.outlookMetricVal}>
-              {loggedDaysCount === 0
-                ? '--'
-                : netDeficitSoFar >= 0
-                ? `-${projectedWeeklyDeficit} kcal`
-                : `+${Math.abs(projectedWeeklyDeficit)} kcal`}
+              {loggedDaysCount === 0 ? '--' : `${avgDailyConsumed} kcal`}
             </Text>
             <Text style={styles.outlookMetricSub}>
               {loggedDaysCount === 0
                 ? '0 days logged'
-                : netDeficitSoFar >= 0
-                ? `~${projectedWeeklyWeightChange} ${weightUnitLabel} fat loss/wk`
-                : 'Surplus pace'}
+                : `Target: ${dailyTarget} kcal/day`}
             </Text>
           </View>
 
@@ -243,13 +252,15 @@ export default function InsightsScreen() {
           </View>
         </View>
 
-        {/* Narrative Summary (Explains how the two connect!) */}
+        {/* Narrative Summary */}
         <Text style={styles.outlookNarrative}>
           {loggedDaysCount === 0
             ? 'Log a meal to see this week’s calorie pace.'
-            : netDeficitSoFar >= 0
-            ? `The last ${loggedDaysCount} logged days are ${Math.round(netDeficitSoFar)} kcal under your target. At that pace, 7 days would be about ${projectedWeeklyWeightChange} ${weightUnitLabel}.`
-            : `The last ${loggedDaysCount} logged days are ${Math.abs(Math.round(netDeficitSoFar))} kcal over your target.`}
+            : totalDeltaVsTarget === 0
+            ? `Across ${loggedDaysCount} logged ${loggedDaysCount === 1 ? 'day' : 'days'}, you matched your ${dailyTarget} kcal/day target.`
+            : totalDeltaVsTarget < 0
+            ? `Across ${loggedDaysCount} logged ${loggedDaysCount === 1 ? 'day' : 'days'}, you are ${Math.abs(totalDeltaVsTarget)} kcal under your target (${Math.abs(avgDailyDelta)} kcal/day below).`
+            : `Across ${loggedDaysCount} logged ${loggedDaysCount === 1 ? 'day' : 'days'}, you are ${totalDeltaVsTarget} kcal over your target (+${avgDailyDelta} kcal/day).`}
         </Text>
 
         {realBankedCalories > 0 && (
@@ -268,7 +279,7 @@ export default function InsightsScreen() {
         <View style={[styles.bannerCard, { backgroundColor: '#FFF7ED', borderColor: '#FED7AA' }]}>
           <Flame size={22} color="#F97316" />
           <Text style={[styles.bannerNum, { color: '#F97316' }]}>{streak}</Text>
-          <Text style={styles.bannerLabel}>Day Streak 🔥</Text>
+          <Text style={styles.bannerLabel}>Day Streak</Text>
         </View>
         <View style={[styles.bannerCard, { backgroundColor: '#EEF2FF', borderColor: '#C7D2FE' }]}>
           <Zap size={22} color="#4F46E5" />
@@ -286,7 +297,10 @@ export default function InsightsScreen() {
       <View style={styles.card}>
         <View style={styles.chartHeader}>
           <View style={{ flex: 1, minWidth: 140, marginRight: 8 }}>
-            <Text style={styles.cardTitle}>📊 Calorie Intake Chart</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <BarChart2 size={18} color="#4F46E5" />
+              <Text style={styles.cardTitle}>Calorie Intake Chart</Text>
+            </View>
             <Text style={styles.cardSubtitle}>Target: {goals.daily_calories} kcal/day</Text>
           </View>
 
@@ -371,11 +385,13 @@ export default function InsightsScreen() {
         ) : (
           <>
             {/* Visual 3-Segment Progress Bar */}
-            <View style={styles.macroSplitBar}>
-              <View style={[styles.macroSplitSegment, { flex: totalRangeProtein, backgroundColor: '#10B981', borderTopLeftRadius: 6, borderBottomLeftRadius: 6 }]} />
-              <View style={[styles.macroSplitSegment, { flex: totalRangeCarbs, backgroundColor: '#F59E0B' }]} />
-              <View style={[styles.macroSplitSegment, { flex: totalRangeFat, backgroundColor: '#8B5CF6', borderTopRightRadius: 6, borderBottomRightRadius: 6 }]} />
-            </View>
+            {totalMacroGrams > 0 ? (
+              <View style={styles.macroSplitBar}>
+                <View style={[styles.macroSplitSegment, { flex: totalRangeProtein, backgroundColor: '#10B981', borderTopLeftRadius: 6, borderBottomLeftRadius: 6 }]} />
+                <View style={[styles.macroSplitSegment, { flex: totalRangeCarbs, backgroundColor: '#F59E0B' }]} />
+                <View style={[styles.macroSplitSegment, { flex: totalRangeFat, backgroundColor: '#8B5CF6', borderTopRightRadius: 6, borderBottomRightRadius: 6 }]} />
+              </View>
+            ) : null}
 
             {/* 3 Macro Summary Boxes */}
             <View style={styles.macroBoxesRow}>
@@ -432,14 +448,19 @@ export default function InsightsScreen() {
         </View>
         <View style={styles.exportBtnRow}>
           <TouchableOpacity style={styles.pdfBtn} onPress={handleExportPDF} disabled={exporting} activeOpacity={0.85}>
-            <Download size={16} color="#FFF" style={{ marginRight: 6 }} />
+            {profile?.is_pro_subscriber ? (
+              <Download size={16} color="#FFF" style={{ marginRight: 6 }} />
+            ) : (
+              <Lock size={15} color="#FFF" style={{ marginRight: 6 }} />
+            )}
             <Text style={styles.pdfBtnText} numberOfLines={2}>
-              {profile?.is_pro_subscriber ? 'Export PDF' : pricingConfig.pdf_export_lock_notice || '🔒 Export PDF (Pro)'}
+              {profile?.is_pro_subscriber ? 'Export PDF' : pricingConfig.pdf_export_lock_notice || 'Export PDF (Pro)'}
             </Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.csvBtn} onPress={handleExportCSV} disabled={exporting} activeOpacity={0.85}>
+            {!profile?.is_pro_subscriber ? <Lock size={14} color="#4F46E5" style={{ marginRight: 6 }} /> : null}
             <Text style={styles.csvBtnText} numberOfLines={2}>
-              {profile?.is_pro_subscriber ? 'Export CSV' : pricingConfig.csv_export_lock_notice || '🔒 Export CSV (Pro)'}
+              {profile?.is_pro_subscriber ? 'Export CSV' : pricingConfig.csv_export_lock_notice || 'Export CSV (Pro)'}
             </Text>
           </TouchableOpacity>
         </View>

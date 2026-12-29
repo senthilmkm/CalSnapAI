@@ -52,6 +52,13 @@ export function BarcodeScannerModal({ visible, onClose, onMealLogged, onRequireP
     if (onRequirePaywall) {
       askPaywall.current = true;
       onClose();
+      if (Platform.OS !== 'ios') {
+        setTimeout(() => {
+          if (!askPaywall.current) return;
+          askPaywall.current = false;
+          onRequirePaywall();
+        }, 50);
+      }
       return;
     }
     setPaywallReason('trial_required');
@@ -172,9 +179,8 @@ export function BarcodeScannerModal({ visible, onClose, onMealLogged, onRequireP
     setScannedProduct(null);
   };
 
-  if (!visible) return null;
-
   return (
+    <>
     <Modal
       visible={visible}
       animationType="slide"
@@ -186,6 +192,7 @@ export function BarcodeScannerModal({ visible, onClose, onMealLogged, onRequireP
         onRequirePaywall?.();
       }}
     >
+      {visible ? (
       <View style={styles.container}>
         {/* Top Header */}
         <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
@@ -385,8 +392,12 @@ export function BarcodeScannerModal({ visible, onClose, onMealLogged, onRequireP
           </View>
         )}
       </View>
-      <PaywallModal visible={paywallVisible} reason={paywallReason} onClose={() => setPaywallVisible(false)} />
+      ) : null}
     </Modal>
+    {!onRequirePaywall ? (
+      <PaywallModal visible={paywallVisible} reason={paywallReason} onClose={() => setPaywallVisible(false)} />
+    ) : null}
+    </>
   );
 }
 

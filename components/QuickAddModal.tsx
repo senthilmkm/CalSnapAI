@@ -66,8 +66,16 @@ export function QuickAddModal({ visible, onClose, onMealLogged, onRequirePaywall
     if (!gate.allowed) {
       savingRef.current = false;
       if (gate.reason === 'pending') return;
+      Keyboard.dismiss();
       askPaywall.current = true;
       onClose();
+      if (Platform.OS !== 'ios') {
+        setTimeout(() => {
+          if (!askPaywall.current) return;
+          askPaywall.current = false;
+          onRequirePaywall?.();
+        }, 50);
+      }
       return;
     }
 
@@ -138,6 +146,7 @@ export function QuickAddModal({ visible, onClose, onMealLogged, onRequirePaywall
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
             style={{ width: '100%' }}
           >
+            <TouchableWithoutFeedback onPress={(e) => e.stopPropagation()}>
             <View style={[styles.modalContent, { paddingBottom: 20 + insets.bottom }]}>
               {/* Header */}
               <View style={styles.header}>
@@ -145,12 +154,12 @@ export function QuickAddModal({ visible, onClose, onMealLogged, onRequirePaywall
                   <Zap size={20} color="#4F46E5" />
                   <Text style={styles.title}>3-Sec Quick Add</Text>
                 </View>
-                <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
+                <TouchableOpacity style={styles.closeBtn} onPress={() => { Keyboard.dismiss(); onClose(); }}>
                   <X size={20} color="#64748B" />
                 </TouchableOpacity>
               </View>
 
-              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 10 }}>
+              <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 10 }}>
                 {/* Quick Presets */}
                 <Text style={styles.sectionLabel}>Quick Calorie Presets</Text>
                 <View style={styles.presetsRow}>
@@ -247,11 +256,12 @@ export function QuickAddModal({ visible, onClose, onMealLogged, onRequirePaywall
               </ScrollView>
 
               {/* Single Prominent Bottom Action Button */}
-              <TouchableOpacity style={[styles.submitBtn, { marginTop: 8 }]} onPress={handleSaveQuickMeal} activeOpacity={0.85}>
+              <TouchableOpacity style={[styles.submitBtn, { marginTop: 8 }]} onPress={() => { Keyboard.dismiss(); handleSaveQuickMeal(); }} activeOpacity={0.85}>
                 <Check size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
                 <Text style={styles.submitBtnText}>Log Quick Meal</Text>
               </TouchableOpacity>
             </View>
+            </TouchableWithoutFeedback>
           </KeyboardAvoidingView>
         </View>
       </TouchableWithoutFeedback>

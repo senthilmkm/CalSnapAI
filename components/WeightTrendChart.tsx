@@ -140,35 +140,56 @@ export function WeightTrendChart() {
         <View style={styles.statBox}>
           <Text style={styles.statLabel}>Current</Text>
           <Text style={styles.statValue}>
-            {displayVal(stats.current)} <Text style={styles.statUnit}>{unit}</Text>
+            {stats.current > 0 ? (
+              <>{displayVal(stats.current)} <Text style={styles.statUnit}>{unit}</Text></>
+            ) : '--'}
           </Text>
         </View>
 
         <View style={styles.statBox}>
           <Text style={styles.statLabel}>Start</Text>
           <Text style={styles.statValue}>
-            {displayVal(stats.starting)} <Text style={styles.statUnit}>{unit}</Text>
+            {stats.starting > 0 ? (
+              <>{displayVal(stats.starting)} <Text style={styles.statUnit}>{unit}</Text></>
+            ) : '--'}
           </Text>
         </View>
 
         <View style={styles.statBox}>
           <Text style={styles.statLabel}>Total Change</Text>
           <View style={styles.badgeRow}>
-            {stats.netChange <= 0 ? (
-              <View style={styles.greenBadge}>
-                <TrendingDown size={14} color="#065F46" />
-                <Text style={styles.greenBadgeText}>
-                  {unit === 'kg' ? Math.round((stats.netChange / 2.20462) * 10) / 10 : stats.netChange} {unit}
-                </Text>
-              </View>
-            ) : (
-              <View style={styles.blueBadge}>
-                <TrendingUp size={14} color="#1E40AF" />
-                <Text style={styles.blueBadgeText}>
-                  +{unit === 'kg' ? Math.round((stats.netChange / 2.20462) * 10) / 10 : stats.netChange} {unit}
-                </Text>
-              </View>
-            )}
+            {sortedEntries.length < 2 ? (
+              <Text style={styles.statValue}>--</Text>
+            ) : (() => {
+              const changeVal = unit === 'kg'
+                ? Math.round((stats.netChange / 2.20462) * 10) / 10
+                : Math.round(stats.netChange * 10) / 10;
+              if (changeVal === 0) {
+                return (
+                  <View style={styles.blueBadge}>
+                    <Text style={styles.blueBadgeText}>0.0 {unit}</Text>
+                  </View>
+                );
+              }
+              if (changeVal < 0) {
+                return (
+                  <View style={styles.greenBadge}>
+                    <TrendingDown size={14} color="#065F46" />
+                    <Text style={styles.greenBadgeText}>
+                      {changeVal.toFixed(1)} {unit}
+                    </Text>
+                  </View>
+                );
+              }
+              return (
+                <View style={styles.blueBadge}>
+                  <TrendingUp size={14} color="#1E40AF" />
+                  <Text style={styles.blueBadgeText}>
+                    +{changeVal.toFixed(1)} {unit}
+                  </Text>
+                </View>
+              );
+            })()}
           </View>
         </View>
       </View>

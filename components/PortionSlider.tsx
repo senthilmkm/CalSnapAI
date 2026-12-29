@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { Lock } from 'lucide-react-native';
 
 interface PortionSliderProps {
   multiplier: number;
@@ -80,9 +81,14 @@ export const PortionSlider: React.FC<PortionSliderProps> = ({
           <Text style={[styles.title, compact && styles.titleCompact]}>
             {compact
               ? (isServingsMode ? 'Servings' : 'Portion')
-              : (isServingsMode ? '📦 Servings / Quantity' : '🍽️ Portion Scale')}
+              : (isServingsMode ? 'Servings / Quantity' : 'Portion Scale')}
           </Text>
-          {!isPro && <Text style={styles.lockBadge}>🔒 PRO</Text>}
+          {!isPro && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+              <Lock size={11} color="#4F46E5" />
+              <Text style={styles.lockBadge}>PRO</Text>
+            </View>
+          )}
         </View>
 
         {!compact && (

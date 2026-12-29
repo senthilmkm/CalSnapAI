@@ -18,6 +18,7 @@ export function HardPaywallGate() {
   const [rc, setRc] = useState<'pro' | 'free' | 'unknown'>('unknown');
   const [local, setLocal] = useState<'flow' | 'questions'>('flow');
   const [retry, setRetry] = useState(0);
+  const [checking, setChecking] = useState(Platform.OS === 'ios');
   const [busy, setBusy] = useState(false);
   const generation = useRef(0);
   const proGeneration = useRef(0);
@@ -61,16 +62,23 @@ export function HardPaywallGate() {
     let cancelled = false;
     const token = ++generation.current;
     const started = proGeneration.current;
+    setChecking(true);
     (async () => {
-      for (let attempt = 0; attempt < 4; attempt += 1) {
-        if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 400));
-        if (cancelled || token !== generation.current) return;
-        try {
-          const info = await Purchases.getCustomerInfo();
+      try {
+        for (let attempt = 0; attempt < 4; attempt += 1) {
+          if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 400));
           if (cancelled || token !== generation.current) return;
-          if (applyInfo(info, started)) return;
-        } catch {
-          // A failed read stays on Checking and does not change a saved plan.
+          try {
+            const info = await Purchases.getCustomerInfo();
+            if (cancelled || token !== generation.current) return;
+            if (applyInfo(info, started)) return;
+          } catch {
+            // A failed read stays on Checking and does not change a saved plan.
+          }
+        }
+      } finally {
+        if (!cancelled && token === generation.current) {
+          setChecking(false);
         }
       }
     })();
@@ -120,12 +128,19 @@ export function HardPaywallGate() {
   if (hydrated && route === 'checking') {
     screen = (
       <View style={[styles.checking, { paddingTop: insets.top + 48, paddingBottom: Math.max(insets.bottom, 24) }]}>
-        <Text style={styles.checkingTitle}>Checking your subscription</Text>
-        <Text style={styles.checkingBody}>This stays until the subscription check finishes.</Text>
-        <TouchableOpacity style={styles.primary} onPress={tryAgain} disabled={busy} accessibilityLabel="Try again">
-          <Text style={styles.primaryText}>Try again</Text>
+        {checking ? <ActivityIndicator size="large" color="#4F46E5" style={{ marginBottom: 16 }} /> : null}
+        <Text style={styles.checkingTitle}>
+          {checking ? 'Checking your subscription...' : 'Unable to verify subscription'}
+        </Text>
+        <Text style={styles.checkingBody}>
+          {checking
+            ? 'Please wait a moment while we connect to the App Store.'
+            : 'Check your internet connection and tap Try again, or restore a previous purchase.'}
+        </Text>
+        <TouchableOpacity style={styles.primary} onPress={tryAgain} disabled={busy || checking} accessibilityLabel="Try again">
+          <Text style={styles.primaryText}>{checking ? 'Checking...' : 'Try again'}</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.secondary} onPress={restore} disabled={busy} accessibilityLabel="Restore">
+        <TouchableOpacity style={styles.secondary} onPress={restore} disabled={busy || checking} accessibilityLabel="Restore">
           {busy ? <ActivityIndicator color="#4F46E5" /> : <Text style={styles.secondaryText}>Restore</Text>}
         </TouchableOpacity>
       </View>

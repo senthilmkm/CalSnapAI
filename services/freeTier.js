@@ -249,7 +249,7 @@ function withLaunchPrompt(quota, today) {
 function paywallCopy(reason, config) {
   const days = (config && config.annual && config.annual.trial_days) || (config && config.monthly && config.monthly.trial_days) || 7;
   const free = (config && config.free_tier) || {};
-  const detail = free.limit_detail || 'A photo, barcode, Quick Add, or staple starts a 7-day free trial. You pay nothing today. Then $29.99/year or $9.99/month. Cancel anytime in Apple subscriptions before the trial ends.';
+  const detail = free.limit_detail || 'A photo, barcode, Quick Add, or staple starts a 7-day free trial. You pay nothing today. Cancel anytime in Apple subscriptions before the trial ends.';
   const library = {
     launch: {
       headline: free.launch_headline || 'Start your 7-day free trial',
@@ -286,10 +286,98 @@ function paywallCopy(reason, config) {
   };
 }
 
-function displayPrice(config, tier) {
-  const fallback = tier === 'annual' ? '$29.99' : '$9.99';
-  if (!config || !config[tier] || !config[tier].display_price) return fallback;
-  return config[tier].display_price;
+function trialDaysFromProduct(product, fallbackDays) {
+  const intro = product && product.introPrice;
+  if (intro && intro.price === 0 && Number.isFinite(intro.periodNumberOfUnits) && intro.periodNumberOfUnits > 0) {
+    const unit = String(intro.periodUnit || '').toUpperCase();
+    const n = Math.round(intro.periodNumberOfUnits);
+    if (unit === 'DAY') return n;
+    if (unit === 'WEEK') return n * 7;
+    if (unit === 'MONTH') return n * 30;
+    if (unit === 'YEAR') return n * 365;
+  }
+  return Number.isFinite(fallbackDays) && fallbackDays > 0 ? Math.round(fallbackDays) : 7;
+}
+
+function formatMonthlyEquivalent(annualProduct) {
+  if (!annualProduct) return '';
+  if (typeof annualProduct.pricePerMonthString === 'string' && annualProduct.pricePerMonthString.trim()) {
+    return `${annualProduct.pricePerMonthString.trim()}/mo`;
+  }
+  if (
+    Number.isFinite(annualProduct.price) &&
+    annualProduct.price > 0 &&
+    typeof annualProduct.currencyCode === 'string' &&
+    annualProduct.currencyCode.trim()
+  ) {
+    try {
+      const formatted = new Intl.NumberFormat(undefined, {
+        style: 'currency',
+        currency: annualProduct.currencyCode.trim(),
+      }).format(annualProduct.price / 12);
+      return `${formatted}/mo`;
+    } catch (_err) {
+      return '';
+    }
+  }
+  return '';
+}
+
+function resolvePaywallPricing(packages, config) {
+  const annualProduct = packages && packages.annual && packages.annual.product ? packages.annual.product : null;
+  const monthlyProduct = packages && packages.monthly && packages.monthly.product ? packages.monthly.product : null;
+
+  const annualPrice = annualProduct && typeof annualProduct.priceString === 'string' ? annualProduct.priceString : '';
+  const monthlyPrice = monthlyProduct && typeof monthlyProduct.priceString === 'string' ? monthlyProduct.priceString : '';
+  const annualMonthlyEquivalent = formatMonthlyEquivalent(annualProduct);
+
+  let savingsPercent = null;
+  if (
+    annualProduct &&
+    monthlyProduct &&
+    Number.isFinite(annualProduct.price) &&
+    annualProduct.price > 0 &&
+    Number.isFinite(monthlyProduct.price) &&
+    monthlyProduct.price > 0
+  ) {
+    const yearlyAtMonthly = monthlyProduct.price * 12;
+    const raw = Math.round((1 - annualProduct.price / yearlyAtMonthly) * 100);
+    if (raw >= 5 && raw < 100) {
+      savingsPercent = raw;
+    }
+  }
+
+  const fallbackAnnualDays = config && config.annual ? config.annual.trial_days : 7;
+  const fallbackMonthlyDays = config && config.monthly ? config.monthly.trial_days : 7;
+
+  return {
+    annualPrice,
+    monthlyPrice,
+    annualMonthlyEquivalent,
+    savingsPercent,
+    annualTrialDays: trialDaysFromProduct(annualProduct, fallbackAnnualDays),
+    monthlyTrialDays: trialDaysFromProduct(monthlyProduct, fallbackMonthlyDays),
+  };
+}
+
+function trialReminderDayOffset(trialDays) {
+  const days = Number.isFinite(trialDays) && trialDays > 0 ? Math.round(trialDays) : 7;
+  if (days >= 4) return days - 2;
+  if (days === 3) return 2;
+  return 1;
+}
+
+function computeTrialEndingReminderDate(now, trialDays) {
+  const base = now instanceof Date && !Number.isNaN(now.getTime()) ? now : new Date();
+  const days = Number.isFinite(trialDays) && trialDays > 0 ? Math.round(trialDays) : 7;
+  const reminderDay = trialReminderDayOffset(days);
+  const daysBeforeEnd = Math.max(1, days - reminderDay);
+  const target = new Date(base.getFullYear(), base.getMonth(), base.getDate() + reminderDay, 10, 0, 0, 0);
+  const minMs = 12 * 60 * 60 * 1000;
+  const fireDate = target.getTime() - base.getTime() >= minMs
+    ? target
+    : new Date(base.getTime() + reminderDay * 24 * 60 * 60 * 1000);
+  return { fireDate, reminderDay, daysBeforeEnd };
 }
 
 function getActivePlanLabel(profile, config) {
@@ -297,12 +385,12 @@ function getActivePlanLabel(profile, config) {
     return (config && config.free_tier && config.free_tier.label) || 'Free — trial needed to log food';
   }
   if (profile.subscription_tier === 'annual') {
-    return `🎉 Active Plan: CalSnap AI Pro Annual (${displayPrice(config, 'annual')}/year)`;
+    return 'Active Plan: CalSnap AI Pro Annual';
   }
   if (profile.subscription_tier === 'monthly') {
-    return `🎉 Active Plan: CalSnap AI Pro Monthly (${displayPrice(config, 'monthly')}/month)`;
+    return 'Active Plan: CalSnap AI Pro Monthly';
   }
-  return '🎉 Active Plan: CalSnap AI Pro (Unlimited AI Scans)';
+  return 'Active Plan: CalSnap AI Pro (Unlimited AI Scans)';
 }
 
 module.exports = {
@@ -327,6 +415,9 @@ module.exports = {
   shouldShowPaywallAfterOnboarding,
   withLaunchPrompt,
   paywallCopy,
+  resolvePaywallPricing,
+  trialReminderDayOffset,
+  computeTrialEndingReminderDate,
   getActivePlanLabel,
   customerInfoAccess,
   hardPaywallRoute,

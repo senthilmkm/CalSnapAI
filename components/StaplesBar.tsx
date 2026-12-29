@@ -8,6 +8,7 @@ import {
   Modal,
   TextInput,
   Alert,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
@@ -126,6 +127,7 @@ export function StaplesBar({ selectedDateStr }: StaplesBarProps) {
       meal_type: mealType,
     });
 
+    Keyboard.dismiss();
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setModalVisible(false);
     setName('');
@@ -194,20 +196,20 @@ export function StaplesBar({ selectedDateStr }: StaplesBarProps) {
       </ScrollView>
 
       {/* Custom Staple Creation Modal */}
-      <Modal visible={modalVisible} animationType="slide" transparent>
+      <Modal visible={modalVisible} animationType="slide" transparent onRequestClose={() => setModalVisible(false)}>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={styles.modalOverlay}
         >
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>✨ Add Custom 1-Tap Staple</Text>
+              <Text style={styles.modalTitle}>Add Custom 1-Tap Staple</Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <TouchableOpacity style={styles.headerSaveBtn} onPress={handleSaveCustomStaple}>
                   <Check size={16} color="#4F46E5" />
                   <Text style={styles.headerSaveText}>Save</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.closeBtn} onPress={() => setModalVisible(false)}>
+                <TouchableOpacity style={styles.closeBtn} onPress={() => { Keyboard.dismiss(); setModalVisible(false); }}>
                   <X size={20} color="#64748B" />
                 </TouchableOpacity>
               </View>

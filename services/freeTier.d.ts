@@ -77,6 +77,24 @@ export function shouldShowPaywallAfterOnboarding(params: {
   completed?: boolean;
   isFirstTime?: boolean;
 }): boolean;
+export interface ResolvedPaywallPricing {
+  annualPrice: string;
+  monthlyPrice: string;
+  annualMonthlyEquivalent: string;
+  savingsPercent: number | null;
+  annualTrialDays: number;
+  monthlyTrialDays: number;
+}
+
 export function withLaunchPrompt(quota: unknown, today: string): MealQuota;
 export function paywallCopy(reason: string, config: unknown): PaywallCopy;
+export function resolvePaywallPricing(
+  packages: { annual?: unknown; monthly?: unknown } | null | undefined,
+  config?: unknown
+): ResolvedPaywallPricing;
+export function trialReminderDayOffset(trialDays: number): number;
+export function computeTrialEndingReminderDate(
+  now: Date,
+  trialDays: number
+): { fireDate: Date; reminderDay: number; daysBeforeEnd: number };
 export function getActivePlanLabel(profile: unknown, config: unknown): string;

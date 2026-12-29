@@ -15,6 +15,7 @@ import {
 } from './freeTier';
 import { isQuotaReady } from './secureQuota';
 import { macroGramsForCalories } from './goalMath';
+import { recalculateMealFromItems } from './mealEdit';
 
 interface AppState {
   // User Profile & Auth
@@ -81,6 +82,7 @@ interface AppState {
   meals: MealRecord[];
   addMeal: (meal: Omit<MealRecord, 'id' | 'timestamp'>) => MealRecord;
   updateMealSliders: (mealId: string, portionMultiplier: number, oilGrams: number) => void;
+  updateMealItems: (mealId: string, nextItems: MealRecord['items']) => void;
   deleteMeal: (mealId: string) => void;
   clearAllHistory: () => void;
   clearPhotoCache: () => void;
@@ -570,6 +572,15 @@ export const useAppStore = create<AppState>()(
                 : {}),
             };
           }),
+        }));
+      },
+
+      updateMealItems: (mealId, nextItems) => {
+        if (!Array.isArray(nextItems) || nextItems.length === 0) return;
+        set((state) => ({
+          meals: state.meals.map((meal) =>
+            meal.id === mealId ? recalculateMealFromItems(meal, nextItems) : meal
+          ),
         }));
       },
 

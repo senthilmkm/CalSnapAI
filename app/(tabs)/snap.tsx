@@ -47,6 +47,7 @@ export default function SnapScreen() {
   const [cookingOpen, setCookingOpen] = useState(false);
   const [aiConsentModalVisible, setAiConsentModalVisible] = useState(false);
   const [pendingAIAction, setPendingAIAction] = useState<'camera' | 'gallery' | null>(null);
+  const postConsentActionRef = useRef<'camera' | 'gallery' | 'declined' | null>(null);
   const [cookingStyle, setCookingStyle] = useState<'raw' | 'light' | 'heavy'>('light');
 
   // Scanner HUD Animated State
@@ -231,31 +232,43 @@ export default function SnapScreen() {
     }
   };
 
+  const runPostConsentAction = () => {
+    const nextAction = postConsentActionRef.current;
+    if (!nextAction) return;
+    postConsentActionRef.current = null;
+    if (nextAction === 'declined') {
+      Alert.alert(
+        'AI Analysis Disabled',
+        'Food recognition requires sending images to Google Gemini AI for calculation. You can grant permission anytime in Settings or when scanning a meal.'
+      );
+      return;
+    }
+    if (!verifyPhotoGate()) return;
+    if (nextAction === 'camera') {
+      executeCameraLaunch();
+    } else {
+      executeGalleryLaunch();
+    }
+  };
+
   const handleConsentAgree = () => {
     setAIConsent(true);
-    setAiConsentModalVisible(false);
     const actionToRun = pendingAIAction;
     setPendingAIAction(null);
-
-    if (actionToRun !== 'camera' && actionToRun !== 'gallery') return;
-    if (!verifyPhotoGate()) return;
-
-    setTimeout(() => {
-      if (actionToRun === 'camera') {
-        executeCameraLaunch();
-      } else {
-        executeGalleryLaunch();
-      }
-    }, 250);
+    postConsentActionRef.current = actionToRun === 'camera' || actionToRun === 'gallery' ? actionToRun : null;
+    setAiConsentModalVisible(false);
+    if (Platform.OS !== 'ios') {
+      setTimeout(runPostConsentAction, 50);
+    }
   };
 
   const handleConsentDecline = () => {
-    setAiConsentModalVisible(false);
     setPendingAIAction(null);
-    Alert.alert(
-      'AI Analysis Disabled',
-      'Food recognition requires sending images to Google Gemini AI for calculation. You can grant permission anytime in Settings or when scanning a meal.'
-    );
+    postConsentActionRef.current = 'declined';
+    setAiConsentModalVisible(false);
+    if (Platform.OS !== 'ios') {
+      setTimeout(runPostConsentAction, 50);
+    }
   };
 
   // Launch Native iOS Camera
@@ -752,6 +765,7 @@ export default function SnapScreen() {
         visible={aiConsentModalVisible}
         onAgree={handleConsentAgree}
         onDecline={handleConsentDecline}
+        onDismiss={runPostConsentAction}
       />
 
       {/* Cross-Platform Custom Note Modal (Android-Safe) */}

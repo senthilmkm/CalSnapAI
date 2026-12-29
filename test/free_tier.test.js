@@ -18,6 +18,9 @@ const {
   shouldShowPaywallAfterOnboarding,
   withLaunchPrompt,
   paywallCopy,
+  resolvePaywallPricing,
+  trialReminderDayOffset,
+  computeTrialEndingReminderDate,
   getActivePlanLabel,
   DEFAULT_DAILY_LIMIT,
 } = require('../services/freeTier');
@@ -164,7 +167,7 @@ assert.strictEqual(withLaunchPrompt(first, today).count, 1);
 const launchCopy = paywallCopy('launch', pricing);
 assert.strictEqual(launchCopy.defaultPlan, 'annual');
 assert.ok(launchCopy.detail.includes('7-day free trial'));
-assert.ok(launchCopy.detail.includes('$29.99/year'));
+assert.ok(!launchCopy.detail.includes('$'));
 assert.ok(launchCopy.detail.includes('7-day'));
 assert.strictEqual(launchCopy.headline, pricing.free_tier.launch_headline);
 const secondCopy = paywallCopy('second_meal', pricing);
@@ -182,14 +185,97 @@ const monthlyOnly = paywallCopy('feature', { monthly: { trial_days: 9 } });
 assert.strictEqual(monthlyOnly.trialDays, 9);
 assert.ok(monthlyOnly.subheadline.includes('calorie banking'));
 
-// plan labels
+// plan labels (currency-agnostic so localized storefronts never show USD)
 assert.strictEqual(getActivePlanLabel(null, pricing), pricing.free_tier.label);
 assert.strictEqual(getActivePlanLabel({ is_pro_subscriber: false }, null), 'Free — trial needed to log food');
-assert.ok(getActivePlanLabel({ is_pro_subscriber: true, subscription_tier: 'annual' }, pricing).includes(pricing.annual.display_price));
-assert.ok(getActivePlanLabel({ is_pro_subscriber: true, subscription_tier: 'monthly' }, pricing).includes(pricing.monthly.display_price));
-assert.strictEqual(getActivePlanLabel({ is_pro_subscriber: true }, pricing), '🎉 Active Plan: CalSnap AI Pro (Unlimited AI Scans)');
-assert.ok(getActivePlanLabel({ is_pro_subscriber: true, subscription_tier: 'annual' }, null).includes('$29.99'));
-assert.ok(getActivePlanLabel({ is_pro_subscriber: true, subscription_tier: 'monthly' }, {}).includes('$9.99'));
+assert.strictEqual(getActivePlanLabel({ is_pro_subscriber: true, subscription_tier: 'annual' }, pricing), 'Active Plan: CalSnap AI Pro Annual');
+assert.strictEqual(getActivePlanLabel({ is_pro_subscriber: true, subscription_tier: 'monthly' }, pricing), 'Active Plan: CalSnap AI Pro Monthly');
+assert.strictEqual(getActivePlanLabel({ is_pro_subscriber: true }, pricing), 'Active Plan: CalSnap AI Pro (Unlimited AI Scans)');
+assert.ok(!getActivePlanLabel({ is_pro_subscriber: true, subscription_tier: 'annual' }, null).includes('$'));
+assert.ok(!getActivePlanLabel({ is_pro_subscriber: true, subscription_tier: 'monthly' }, {}).includes('$'));
+
+// dynamic localized paywall pricing from StoreKit / RevenueCat packages
+const phPricing = resolvePaywallPricing({
+  annual: {
+    product: {
+      price: 899,
+      priceString: '₱899.00',
+      pricePerMonthString: '₱74.92',
+      currencyCode: 'PHP',
+      introPrice: { price: 0, periodUnit: 'DAY', periodNumberOfUnits: 7 },
+    },
+  },
+  monthly: {
+    product: {
+      price: 299,
+      priceString: '₱299.00',
+      currencyCode: 'PHP',
+      introPrice: { price: 0, periodUnit: 'WEEK', periodNumberOfUnits: 1 },
+    },
+  },
+}, pricing);
+assert.strictEqual(phPricing.annualPrice, '₱899.00');
+assert.strictEqual(phPricing.monthlyPrice, '₱299.00');
+assert.strictEqual(phPricing.annualMonthlyEquivalent, '₱74.92/mo');
+assert.strictEqual(phPricing.savingsPercent, 75);
+assert.strictEqual(phPricing.annualTrialDays, 7);
+assert.strictEqual(phPricing.monthlyTrialDays, 7);
+
+// Intl.NumberFormat fallback when pricePerMonthString is absent + custom 3-day intro trial
+const egPricing = resolvePaywallPricing({
+  annual: {
+    product: {
+      price: 750,
+      priceString: 'EGP 750.00',
+      pricePerMonthString: null,
+      currencyCode: 'EGP',
+      introPrice: { price: 0, periodUnit: 'DAY', periodNumberOfUnits: 3 },
+    },
+  },
+  monthly: {
+    product: {
+      price: 200,
+      priceString: 'EGP 200.00',
+      currencyCode: 'EGP',
+      introPrice: null,
+    },
+  },
+}, pricing);
+assert.strictEqual(egPricing.annualPrice, 'EGP 750.00');
+assert.strictEqual(egPricing.monthlyPrice, 'EGP 200.00');
+assert.ok(egPricing.annualMonthlyEquivalent.endsWith('/mo'));
+assert.ok(!egPricing.annualMonthlyEquivalent.includes('$'));
+assert.strictEqual(egPricing.savingsPercent, 69);
+assert.strictEqual(egPricing.annualTrialDays, 3);
+assert.strictEqual(egPricing.monthlyTrialDays, 7);
+
+// unloaded / empty packages never leak hardcoded USD
+const emptyPricing = resolvePaywallPricing({}, pricing);
+assert.strictEqual(emptyPricing.annualPrice, '');
+assert.strictEqual(emptyPricing.monthlyPrice, '');
+assert.strictEqual(emptyPricing.annualMonthlyEquivalent, '');
+assert.strictEqual(emptyPricing.savingsPercent, null);
+assert.strictEqual(emptyPricing.annualTrialDays, 7);
+assert.strictEqual(emptyPricing.monthlyTrialDays, 7);
+
+// Day-5 trial-ending reminder date calculation
+assert.strictEqual(trialReminderDayOffset(7), 5);
+assert.strictEqual(trialReminderDayOffset(14), 12);
+assert.strictEqual(trialReminderDayOffset(3), 2);
+assert.strictEqual(trialReminderDayOffset(1), 1);
+
+const trialStart = new Date(2026, 11, 29, 14, 0, 0); // Dec 29, 2026 2:00 PM local
+const sevenDayReminder = computeTrialEndingReminderDate(trialStart, 7);
+assert.strictEqual(sevenDayReminder.reminderDay, 5);
+assert.strictEqual(sevenDayReminder.daysBeforeEnd, 2);
+assert.strictEqual(sevenDayReminder.fireDate.getFullYear(), 2027);
+assert.strictEqual(sevenDayReminder.fireDate.getMonth(), 0); // Jan
+assert.strictEqual(sevenDayReminder.fireDate.getDate(), 3); // Jan 3 (5 days later)
+assert.strictEqual(sevenDayReminder.fireDate.getHours(), 10);
+
+const threeDayReminder = computeTrialEndingReminderDate(trialStart, 3);
+assert.strictEqual(threeDayReminder.reminderDay, 2);
+assert.strictEqual(threeDayReminder.daysBeforeEnd, 1);
 
 assert.strictEqual(lifetimeLimitFromConfig(pricing), 2);
 assert.strictEqual(lifetimeLimitFromConfig(null), 2);
@@ -227,10 +313,10 @@ assert.strictEqual(usedFallback.headline, 'Start your 7-day free trial');
 const trialCopy = paywallCopy('trial_required', pricing);
 assert.strictEqual(trialCopy.headline, 'Start your 7-day free trial');
 assert.strictEqual(trialCopy.defaultPlan, 'annual');
-assert.ok(trialCopy.detail.includes('$29.99/year'));
+assert.ok(!trialCopy.detail.includes('$'));
 const trialFallback = paywallCopy('trial_required', null);
 assert.strictEqual(trialFallback.headline, 'Start your 7-day free trial');
-assert.ok(trialFallback.detail.includes('$29.99/year'));
+assert.ok(!trialFallback.detail.includes('$'));
 assert.deepStrictEqual(foodLogAccess(), { allowed: false, reason: 'pending' });
 assert.deepStrictEqual(foodLogAccess(null), { allowed: false, reason: 'pending' });
 assert.deepStrictEqual(foodLogAccess({ quotaReady: false }), { allowed: false, reason: 'pending' });

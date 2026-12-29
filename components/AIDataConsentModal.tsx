@@ -8,11 +8,12 @@ interface AIDataConsentModalProps {
   visible: boolean;
   onAgree: () => void;
   onDecline: () => void;
+  onDismiss?: () => void;
 }
 
 const PRIVACY_POLICY_URL = 'https://senthilmkm.github.io/CalSnapAI/privacy.html';
 
-export const AIDataConsentModal: React.FC<AIDataConsentModalProps> = ({ visible, onAgree, onDecline }) => {
+export const AIDataConsentModal: React.FC<AIDataConsentModalProps> = ({ visible, onAgree, onDecline, onDismiss }) => {
   const insets = useSafeAreaInsets();
   const handleOpenPrivacyPolicy = async () => {
     try {
@@ -38,7 +39,7 @@ export const AIDataConsentModal: React.FC<AIDataConsentModalProps> = ({ visible,
   };
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onDecline}>
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onDecline} onDismiss={onDismiss}>
       <View style={styles.container}>
         {/* Header Bar */}
         <View style={[styles.topHeader, { paddingTop: insets.top + 12 }]}>

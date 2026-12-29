@@ -78,11 +78,50 @@ export function OnboardingModal({
   const [heightFeet, setHeightFeet] = useState(editingSavedGoal ? '5' : '');
   const [heightInches, setHeightInches] = useState(editingSavedGoal ? '10' : '');
   const [weightUnit, setWeightUnit] = useState<'lbs' | 'kg'>(goals.weight_unit || 'lbs');
+  const [heightUnit, setHeightUnit] = useState<'ft' | 'cm'>((goals.weight_unit || 'lbs') === 'kg' ? 'cm' : 'ft');
+  const [heightCmInput, setHeightCmInput] = useState(editingSavedGoal ? '178' : '');
   const [currentWeightInput, setCurrentWeightInput] = useState(editingSavedGoal ? '165' : '');
   const [targetWeightInput, setTargetWeightInput] = useState(editingSavedGoal ? '150' : '');
   const [weightGoal, setWeightGoal] = useState<WeightGoal | null>(editingSavedGoal ? goals.weight_goal || 'Lose Weight' : null);
   const [activity, setActivity] = useState<Activity | null>(editingSavedGoal ? 'Light' : null);
   const [validationError, setValidationError] = useState<string | null>(null);
+
+  const handleSelectWeightUnit = (nextUnit: 'lbs' | 'kg') => {
+    if (nextUnit === weightUnit) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const convert = (raw: string) => {
+      const val = parseFloat(raw);
+      if (!Number.isFinite(val) || val <= 0) return raw;
+      return nextUnit === 'kg'
+        ? String(Math.round((val / 2.20462) * 10) / 10)
+        : String(Math.round(val * 2.20462));
+    };
+    setCurrentWeightInput((prev) => convert(prev));
+    setTargetWeightInput((prev) => convert(prev));
+    setWeightUnit(nextUnit);
+    setValidationError(null);
+  };
+
+  const handleSelectHeightUnit = (nextUnit: 'ft' | 'cm') => {
+    if (nextUnit === heightUnit) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (nextUnit === 'cm') {
+      const ft = parseInt(heightFeet, 10);
+      const inc = parseInt(heightInches, 10) || 0;
+      if (Number.isFinite(ft) && ft >= 3 && ft <= 7) {
+        setHeightCmInput(String(Math.round((ft * 12 + inc) * 2.54)));
+      }
+    } else {
+      const cm = parseFloat(heightCmInput);
+      if (Number.isFinite(cm) && cm >= 90 && cm <= 245) {
+        const totalIn = Math.round(cm / 2.54);
+        setHeightFeet(String(Math.floor(totalIn / 12)));
+        setHeightInches(String(totalIn % 12));
+      }
+    }
+    setHeightUnit(nextUnit);
+    setValidationError(null);
+  };
 
   const weightForUnit = (kg: number | undefined, unit: 'lbs' | 'kg', fallbackKg: number) => {
     const value = kg && kg > 0 ? kg : fallbackKg;
@@ -95,12 +134,14 @@ export function OnboardingModal({
     setStep(1);
     setValidationError(null);
     setWeightUnit(unit);
+    setHeightUnit(unit === 'kg' ? 'cm' : 'ft');
     if (!profile.has_completed_onboarding) {
       setWeightGoal(null);
       setSex(null);
       setAge('');
       setHeightFeet('');
       setHeightInches('');
+      setHeightCmInput('');
       setCurrentWeightInput('');
       setTargetWeightInput('');
       setActivity(null);
@@ -117,8 +158,12 @@ export function OnboardingModal({
     const ftVal = Math.max(3, Math.min(7, parseInt(heightFeet, 10) || 5));
     const inVal = Math.max(0, Math.min(11, parseInt(heightInches, 10) || 10));
     const currWtVal = Math.max(30, parseFloat(currentWeightInput) || (weightUnit === 'kg' ? 75 : 165));
-    const targWtVal = Math.max(30, parseFloat(targetWeightInput) || (weightUnit === 'kg' ? 68 : 150));
-    const heightCm = (ftVal * 12 + inVal) * 2.54;
+    const targWtVal = weightGoal === 'Maintain'
+      ? currWtVal
+      : Math.max(30, parseFloat(targetWeightInput) || (weightUnit === 'kg' ? 68 : 150));
+    const heightCm = heightUnit === 'cm'
+      ? Math.max(90, Math.min(245, parseFloat(heightCmInput) || 170))
+      : (ftVal * 12 + inVal) * 2.54;
     const currentKg = weightUnit === 'kg' ? currWtVal : currWtVal / 2.20462;
     const currentLbs = weightUnit === 'lbs' ? currWtVal : currWtVal * 2.20462;
     const targetLbs = weightUnit === 'lbs' ? targWtVal : targWtVal * 2.20462;
@@ -160,10 +205,13 @@ export function OnboardingModal({
   };
 
   const weightsAreValid = () => {
+    const minWt = weightUnit === 'kg' ? 30 : 65;
+    const maxWt = weightUnit === 'kg' ? 320 : 700;
     const curr = parseFloat(currentWeightInput);
+    if (!curr || isNaN(curr) || curr < minWt || curr > maxWt) return false;
+    if (weightGoal === 'Maintain') return true;
     const targ = parseFloat(targetWeightInput);
-    if (!curr || isNaN(curr) || curr < 30 || curr > 700) return false;
-    if (!targ || isNaN(targ) || targ < 30 || targ > 700) return false;
+    if (!targ || isNaN(targ) || targ < minWt || targ > maxWt) return false;
     if (weightGoal === 'Lose Weight' && curr <= targ) return false;
     if (weightGoal === 'Build Muscle' && curr >= targ) return false;
     return true;
@@ -177,19 +225,30 @@ export function OnboardingModal({
       if (!ageVal || ageVal < 13 || ageVal > 100) return 'Enter an age from 13 to 100.';
     }
     if (step === 4) {
-      const feet = parseInt(heightFeet, 10);
-      const inches = parseInt(heightInches, 10);
-      if (isNaN(feet) || feet < 3 || feet > 7 || isNaN(inches) || inches < 0 || inches > 11) {
-        return 'Enter a height from 3 ft 0 in to 7 ft 11 in.';
+      if (heightUnit === 'cm') {
+        const cm = parseFloat(heightCmInput);
+        if (!cm || isNaN(cm) || cm < 90 || cm > 245) {
+          return 'Enter a height from 90 to 245 cm.';
+        }
+      } else {
+        const feet = parseInt(heightFeet, 10);
+        const inches = parseInt(heightInches, 10);
+        if (isNaN(feet) || feet < 3 || feet > 7 || isNaN(inches) || inches < 0 || inches > 11) {
+          return 'Enter a height from 3 ft 0 in to 7 ft 11 in.';
+        }
       }
     }
     if (step === 5) {
+      const minWt = weightUnit === 'kg' ? 30 : 65;
+      const maxWt = weightUnit === 'kg' ? 320 : 700;
       const curr = parseFloat(currentWeightInput);
-      const targ = parseFloat(targetWeightInput);
-      if (!curr || isNaN(curr) || curr < 30 || curr > 700) return 'Enter a realistic current weight.';
-      if (!targ || isNaN(targ) || targ < 30 || targ > 700) return 'Enter a realistic goal weight.';
-      if (weightGoal === 'Lose Weight' && curr <= targ) return 'For weight loss, the goal should be lower than your current weight.';
-      if (weightGoal === 'Build Muscle' && curr >= targ) return 'For building muscle, the goal should be higher than your current weight.';
+      if (!curr || isNaN(curr) || curr < minWt || curr > maxWt) return 'Enter a realistic current weight.';
+      if (weightGoal !== 'Maintain') {
+        const targ = parseFloat(targetWeightInput);
+        if (!targ || isNaN(targ) || targ < minWt || targ > maxWt) return 'Enter a realistic goal weight.';
+        if (weightGoal === 'Lose Weight' && curr <= targ) return 'For weight loss, the goal should be lower than your current weight.';
+        if (weightGoal === 'Build Muscle' && curr >= targ) return 'For building muscle, the goal should be higher than your current weight.';
+      }
     }
     if (step === 6 && !activity) return 'Choose an activity level.';
     return null;
@@ -231,7 +290,7 @@ export function OnboardingModal({
     if (!profile.has_completed_onboarding && (!sex || !activity)) return;
     if (profile.has_completed_onboarding) {
       const curr = parseFloat(currentWeightInput);
-      const targ = parseFloat(targetWeightInput);
+      const targ = weightGoal === 'Maintain' ? curr : parseFloat(targetWeightInput);
       const currentKg = Number.isFinite(curr) && curr > 0
         ? weightUnit === 'kg' ? curr : curr / 2.20462
         : profile.current_weight_kg;
@@ -387,20 +446,116 @@ export function OnboardingModal({
           )}
 
           {step === 4 && (
-            <View style={styles.heightRow}>
-              <TextInput style={styles.input} value={heightFeet} onChangeText={setHeightFeet} keyboardType="number-pad" maxLength={1} />
-              <Text style={styles.unit}>ft</Text>
-              <TextInput style={styles.input} value={heightInches} onChangeText={setHeightInches} keyboardType="number-pad" maxLength={2} />
-              <Text style={styles.unit}>in</Text>
+            <View>
+              <View style={styles.unitToggleRow}>
+                {(['ft', 'cm'] as const).map((u) => (
+                  <TouchableOpacity
+                    key={u}
+                    style={[styles.unitToggleBtn, heightUnit === u && styles.unitToggleBtnOn]}
+                    onPress={() => handleSelectHeightUnit(u)}
+                    activeOpacity={0.85}
+                  >
+                    <Text style={[styles.unitToggleText, heightUnit === u && styles.unitToggleTextOn]}>
+                      {u === 'ft' ? 'ft / in' : 'cm'}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              {heightUnit === 'cm' ? (
+                <View style={styles.heightRow}>
+                  <TextInput
+                    style={styles.input}
+                    value={heightCmInput}
+                    onChangeText={(value) => {
+                      setHeightCmInput(value);
+                      setValidationError(null);
+                    }}
+                    placeholder="170"
+                    placeholderTextColor="#94A3B8"
+                    keyboardType="number-pad"
+                    maxLength={3}
+                  />
+                  <Text style={styles.unit}>cm</Text>
+                </View>
+              ) : (
+                <View style={styles.heightRow}>
+                  <TextInput
+                    style={styles.input}
+                    value={heightFeet}
+                    onChangeText={(value) => {
+                      setHeightFeet(value);
+                      setValidationError(null);
+                    }}
+                    placeholder="5"
+                    placeholderTextColor="#94A3B8"
+                    keyboardType="number-pad"
+                    maxLength={1}
+                  />
+                  <Text style={styles.unit}>ft</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={heightInches}
+                    onChangeText={(value) => {
+                      setHeightInches(value);
+                      setValidationError(null);
+                    }}
+                    placeholder="10"
+                    placeholderTextColor="#94A3B8"
+                    keyboardType="number-pad"
+                    maxLength={2}
+                  />
+                  <Text style={styles.unit}>in</Text>
+                </View>
+              )}
             </View>
           )}
 
           {step === 5 && (
             <View>
+              <View style={styles.unitToggleRow}>
+                {(['lbs', 'kg'] as const).map((u) => (
+                  <TouchableOpacity
+                    key={u}
+                    style={[styles.unitToggleBtn, weightUnit === u && styles.unitToggleBtnOn]}
+                    onPress={() => handleSelectWeightUnit(u)}
+                    activeOpacity={0.85}
+                  >
+                    <Text style={[styles.unitToggleText, weightUnit === u && styles.unitToggleTextOn]}>
+                      {u === 'lbs' ? 'Pounds (lbs)' : 'Kilograms (kg)'}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
               <Text style={styles.label}>Current ({weightUnit})</Text>
-              <TextInput style={styles.input} value={currentWeightInput} onChangeText={setCurrentWeightInput} keyboardType="decimal-pad" maxLength={5} />
-              <Text style={styles.label}>Goal ({weightUnit})</Text>
-              <TextInput style={styles.input} value={targetWeightInput} onChangeText={setTargetWeightInput} keyboardType="decimal-pad" maxLength={5} />
+              <TextInput
+                style={styles.input}
+                value={currentWeightInput}
+                onChangeText={(value) => {
+                  setCurrentWeightInput(value);
+                  setValidationError(null);
+                }}
+                placeholder={weightUnit === 'kg' ? '70' : '165'}
+                placeholderTextColor="#94A3B8"
+                keyboardType="decimal-pad"
+                maxLength={5}
+              />
+              {weightGoal !== 'Maintain' ? (
+                <>
+                  <Text style={styles.label}>Goal ({weightUnit})</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={targetWeightInput}
+                    onChangeText={(value) => {
+                      setTargetWeightInput(value);
+                      setValidationError(null);
+                    }}
+                    placeholder={weightUnit === 'kg' ? '65' : '150'}
+                    placeholderTextColor="#94A3B8"
+                    keyboardType="decimal-pad"
+                    maxLength={5}
+                  />
+                </>
+              ) : null}
             </View>
           )}
 
@@ -426,7 +581,6 @@ export function OnboardingModal({
         <TouchableOpacity
           style={[styles.continueBtn, { marginBottom: Math.max(insets.bottom, 12) }, validateStep() !== null && styles.continueBtnOff]}
           onPress={handleContinue}
-          disabled={!fullFlow && validateStep() !== null}
           activeOpacity={0.85}
         >
           <Text style={styles.continueText}>{flow.indexOf(step) === flow.length - 1 ? 'Done' : 'Continue'}</Text>
@@ -498,6 +652,32 @@ const styles = StyleSheet.create({
   },
   dotOn: {
     backgroundColor: '#4F46E5',
+  },
+  unitToggleRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 16,
+  },
+  unitToggleBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
+    backgroundColor: '#F8FAFC',
+    alignItems: 'center',
+  },
+  unitToggleBtnOn: {
+    borderColor: '#4F46E5',
+    backgroundColor: '#EEF2FF',
+  },
+  unitToggleText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#64748B',
+  },
+  unitToggleTextOn: {
+    color: '#4F46E5',
   },
   skipBtn: {
     minWidth: 44,

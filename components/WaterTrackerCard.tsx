@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Modal } from 'react-native';
-import { Droplet, Plus, RotateCcw, Sparkles, X, Check } from 'lucide-react-native';
+import { Droplet, Plus, RotateCcw, Sparkles, X, Check, Pencil } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useAppStore } from '../services/storage';
 
@@ -51,14 +51,15 @@ export function WaterTrackerCard() {
         </View>
 
         <TouchableOpacity
-          style={styles.targetBadge}
+          style={[styles.targetBadge, { flexDirection: 'row', alignItems: 'center', gap: 5 }]}
           onPress={() => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
             setTargetModalVisible(true);
           }}
           activeOpacity={0.8}
         >
-          <Text style={styles.targetText}>{target.toLocaleString()} mL Goal ✏️</Text>
+          <Text style={styles.targetText}>{target.toLocaleString()} mL Goal</Text>
+          <Pencil size={12} color="#0369A1" />
         </TouchableOpacity>
       </View>
 
@@ -84,12 +85,15 @@ export function WaterTrackerCard() {
         {percentage >= 100 ? (
           <View style={styles.completedTag}>
             <Sparkles size={14} color="#065F46" />
-            <Text style={styles.completedText}>Target Reached! Great Job! 🎉</Text>
+            <Text style={styles.completedText}>Target Reached! Great Job!</Text>
           </View>
         ) : (
-          <Text style={styles.remainingText}>
-            💧 {remaining.toLocaleString()} mL remaining for today
-          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+            <Droplet size={13} color="#0284C7" />
+            <Text style={styles.remainingText}>
+              {remaining.toLocaleString()} mL remaining for today
+            </Text>
+          </View>
         )}
 
         <TouchableOpacity onPress={handleReset} style={styles.resetBtn} activeOpacity={0.7}>
@@ -108,7 +112,7 @@ export function WaterTrackerCard() {
         >
           <Plus size={16} color="#0284C7" />
           <Text style={styles.quickAddText}>+250 mL</Text>
-          <Text style={styles.quickAddSub}>1 Glass 🥛</Text>
+          <Text style={styles.quickAddSub}>1 Glass</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -119,12 +123,12 @@ export function WaterTrackerCard() {
         >
           <Plus size={16} color="#FFFFFF" />
           <Text style={[styles.quickAddText, { color: '#FFFFFF' }]}>+500 mL</Text>
-          <Text style={[styles.quickAddSub, { color: 'rgba(255,255,255,0.8)' }]}>1 Bottle 🍾</Text>
+          <Text style={[styles.quickAddSub, { color: 'rgba(255,255,255,0.8)' }]}>1 Bottle</Text>
         </TouchableOpacity>
       </View>
 
       {/* Target Water Goal Selection Modal */}
-      <Modal visible={targetModalVisible} animationType="slide" transparent>
+      <Modal visible={targetModalVisible} animationType="slide" transparent onRequestClose={() => setTargetModalVisible(false)}>
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>

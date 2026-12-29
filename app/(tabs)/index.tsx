@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import pricingConfig from '../../config/pricing.json';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Image, Alert, AppState } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Flame, ChevronRight, ChevronLeft, ChevronDown, ChevronUp, Calendar, Zap, ShieldCheck, Sparkles, Target } from 'lucide-react-native';
+import { Flame, ChevronRight, ChevronLeft, ChevronDown, ChevronUp, Calendar, Zap, ShieldCheck, Sparkles, Target, Snowflake, Lock, Sunrise, Sun, Moon, Utensils } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useAppStore } from '../../services/storage';
 import { MacroRing } from '../../components/MacroRing';
@@ -40,6 +40,7 @@ export default function TodayDashboardScreen() {
   const getWeeklyBankedCalories = useAppStore((state) => state.getWeeklyBankedCalories);
   const deleteMeal = useAppStore((state) => state.deleteMeal);
   const updateMealSliders = useAppStore((state) => state.updateMealSliders);
+  const updateMealItems = useAppStore((state) => state.updateMealItems);
   const dismissStreakFreezeBanner = useAppStore((state) => state.dismissStreakFreezeBanner);
   const dismissWelcomeCard = useAppStore((state) => state.dismissWelcomeCard);
   const toggleFastState = useAppStore((state) => state.toggleFastState);
@@ -210,15 +211,15 @@ export default function TodayDashboardScreen() {
 
   const getDynamicGreeting = () => {
     const hr = new Date().getHours();
-    if (hr < 12) return 'Good Morning ☀️';
-    if (hr < 17) return 'Good Afternoon 🌤️';
-    return 'Good Evening 🌙';
+    if (hr < 12) return 'Good Morning';
+    if (hr < 17) return 'Good Afternoon';
+    return 'Good Evening';
   };
 
   const handleShieldPress = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     Alert.alert(
-      '🧊 Streak Freeze Protection',
+      'Streak Freeze Protection',
       `You have ${profile.streak_freeze_count ?? 1} Streak Freeze active. If you ever miss logging meals for a day, your streak will be protected automatically!`
     );
   };
@@ -226,7 +227,7 @@ export default function TodayDashboardScreen() {
   const handleWaterOptions = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     Alert.alert(
-      '💧 Water Tracker',
+      'Water Tracker',
       `Logged: ${todayWater.current} ml / Goal: ${todayWater.target} ml`,
       [
         {
@@ -304,7 +305,9 @@ export default function TodayDashboardScreen() {
           {profile.is_pro_subscriber ? (
             <TouchableOpacity style={styles.streakBadge} onPress={handleShieldPress} activeOpacity={0.8}>
               <Flame size={15} color="#FF6B00" fill="#FF6B00" />
-              <Text style={styles.streakText}>{profile.streak_days}d Streak  •  🧊 {profile.streak_freeze_count ?? 1}</Text>
+              <Text style={styles.streakText}>{profile.streak_days}d Streak ·</Text>
+              <Snowflake size={13} color="#0284C7" />
+              <Text style={styles.streakText}>{profile.streak_freeze_count ?? 1}</Text>
             </TouchableOpacity>
           ) : profile.streak_days >= 1 ? (
             <TouchableOpacity style={styles.streakBadge} onPress={handleShieldPress} activeOpacity={0.8}>
@@ -459,7 +462,7 @@ export default function TodayDashboardScreen() {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
             <Sparkles size={18} color="#4F46E5" />
             <Text style={styles.freezeSavedText}>
-              🔥 Phew! Your Streak Freeze protected your {profile.streak_days}-day streak yesterday!
+              Phew! Your Streak Freeze protected your {profile.streak_days}-day streak yesterday!
             </Text>
           </View>
           <TouchableOpacity style={styles.freezeDismissBtn} onPress={dismissStreakFreezeBanner}>
@@ -622,8 +625,9 @@ export default function TodayDashboardScreen() {
             <View style={styles.glucoseHeader}>
               <ShieldCheck size={18} color={!profile.is_pro_subscriber ? '#6366F1' : dayStability.tone === 'caution' ? '#F59E0B' : '#10B981'} />
               <Text style={[styles.glucoseTitle, { color: !profile.is_pro_subscriber ? '#4F46E5' : dayStability.tone === 'caution' ? '#92400E' : '#065F46' }]}>
-                Glucose & Energy Stability {!profile.is_pro_subscriber && '🔒'}
+                Glucose & Energy Stability
               </Text>
+              {!profile.is_pro_subscriber && <Lock size={14} color="#4F46E5" />}
             </View>
             {!profile.is_pro_subscriber ? (
               <Text style={[styles.glucoseText, { color: '#4F46E5', fontWeight: '700' }]}>
@@ -685,14 +689,15 @@ export default function TodayDashboardScreen() {
 
             const categoryCals = categoryMeals.reduce((acc, m) => acc + (Number(m.total_calories) || 0), 0);
             const categoryProtein = Math.round(categoryMeals.reduce((acc, m) => acc + (Number(m.total_protein_g) || 0), 0));
-            const icon = mealType === 'Breakfast' ? '🌅' : mealType === 'Lunch' ? '☀️' : mealType === 'Dinner' ? '🌙' : '🍎';
+            const MealTypeIcon = mealType === 'Breakfast' ? Sunrise : mealType === 'Lunch' ? Sun : mealType === 'Dinner' ? Moon : Utensils;
+            const mealTypeColor = mealType === 'Breakfast' ? '#F59E0B' : mealType === 'Lunch' ? '#EA580C' : mealType === 'Dinner' ? '#4F46E5' : '#10B981';
 
             return (
               <View key={mealType} style={{ marginBottom: 8 }}>
                 {/* Sleek Category Group Header */}
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 4, paddingHorizontal: 4 }}>
                   <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <Text style={{ fontSize: 16 }}>{icon}</Text>
+                    <MealTypeIcon size={16} color={mealTypeColor} />
                     <Text style={{ fontSize: 15, fontWeight: '800', color: '#1E293B' }}>{mealType}</Text>
                     <View style={{ backgroundColor: '#EEF2FF', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, borderWidth: 1, borderColor: '#C7D2FE' }}>
                       <Text style={{ fontSize: 11, fontWeight: '800', color: '#4F46E5' }}>{categoryMeals.length}</Text>
@@ -705,27 +710,27 @@ export default function TodayDashboardScreen() {
                   </Text>
                 </View>
 
-                {/* Category Meal Cards */}
-                {categoryMeals.map((meal) => {
+                {/* Category Meal Group (iOS Inset-Grouped List) */}
+                <View style={styles.mealGroupCard}>
+                {categoryMeals.map((meal, mealIdx) => {
                   const hasPhoto = meal.image_uri && meal.image_uri.length > 20 && meal.image_uri !== 'MOCK_IMAGE_DATA';
                   const mealTime = new Date(meal.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                  const isLast = mealIdx === categoryMeals.length - 1;
                   return (
                     <TouchableOpacity
                       key={meal.id}
-                      style={styles.mealCard}
+                      style={[styles.mealCard, !isLast && styles.mealCardDivider]}
                       onPress={() => {
                         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                         setDetailMeal(meal);
                       }}
-                      activeOpacity={0.85}
+                      activeOpacity={0.75}
                     >
                       {hasPhoto ? (
                         <Image source={{ uri: meal.image_uri }} style={styles.mealThumb} />
                       ) : (
                         <View style={[styles.mealThumb, styles.mealThumbEmpty]}>
-                          <Text style={{ fontSize: 18 }}>
-                            {meal.meal_type === 'Breakfast' ? '🍳' : meal.meal_type === 'Lunch' ? '🥗' : meal.meal_type === 'Dinner' ? '🍲' : '🍎'}
-                          </Text>
+                          <MealTypeIcon size={18} color={mealTypeColor} />
                         </View>
                       )}
                       <Text style={styles.mealDish} numberOfLines={1}>
@@ -736,6 +741,7 @@ export default function TodayDashboardScreen() {
                     </TouchableOpacity>
                   );
                 })}
+                </View>
               </View>
             );
           })
@@ -765,6 +771,10 @@ export default function TodayDashboardScreen() {
           Haptics.selectionAsync();
           updateMealSliders(mealId, multiplier, oilGrams);
         }}
+        onUpdateItems={(mealId, nextItems) => {
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          updateMealItems(mealId, nextItems);
+        }}
         onDelete={() => {
           const openMeal = detailMeal ? meals.find((m) => m.id === detailMeal.id) : null;
           if (!openMeal) return;
@@ -788,14 +798,14 @@ export default function TodayDashboardScreen() {
 const styles = StyleSheet.create({
   safeContainer: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F2F2F7',
   },
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F2F2F7',
   },
   contentContainer: {
-    padding: 20,
+    paddingHorizontal: 16,
     paddingTop: 12,
     paddingBottom: 140,
   },
@@ -1043,9 +1053,9 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   sectionDivider: {
-    height: 1.5,
-    backgroundColor: '#CBD5E1',
-    marginVertical: 6,
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: '#E2E8F0',
+    marginVertical: 8,
     width: '100%',
   },
   bankCaption: {
@@ -1155,8 +1165,6 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 24,
     alignItems: 'center',
-    borderWidth: 1.5,
-    borderColor: '#CBD5E1',
   },
   emptyTitle: {
     fontSize: 16,
@@ -1169,17 +1177,23 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 6,
   },
+  mealGroupCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    overflow: 'hidden',
+    marginBottom: 8,
+  },
   mealCard: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    marginBottom: 6,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 10,
+  },
+  mealCardDivider: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#E5E7EB',
   },
   mealThumb: {
     width: 36,
@@ -1247,9 +1261,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     paddingHorizontal: 6,
     paddingVertical: 4,
-    marginBottom: 8,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
+    marginBottom: 10,
   },
   dateHabitSplit: {
     width: 1,
@@ -1370,17 +1382,10 @@ const styles = StyleSheet.create({
   },
   liveRoadmapCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 16,
+    borderRadius: 14,
     paddingHorizontal: 12,
-    paddingVertical: 8,
-    marginBottom: 8,
-    borderWidth: 1.5,
-    borderColor: '#CBD5E1',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
-    elevation: 2,
+    paddingVertical: 10,
+    marginBottom: 10,
   },
   liveRoadmapHeader: {
     flexDirection: 'row',

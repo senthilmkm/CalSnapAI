@@ -51,6 +51,7 @@ export function WeightLogModal({ visible, onClose }: WeightLogModalProps) {
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
             style={styles.keyboardContainer}
           >
+            <TouchableWithoutFeedback onPress={(e) => e.stopPropagation()}>
             <View style={styles.modalContent}>
               {/* Header */}
               <View style={styles.header}>
@@ -59,11 +60,11 @@ export function WeightLogModal({ visible, onClose }: WeightLogModalProps) {
                   <Text style={styles.title}>Log Scale Weight</Text>
                 </View>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <TouchableOpacity style={styles.headerSaveBtn} onPress={handleSaveWeight}>
+                  <TouchableOpacity style={styles.headerSaveBtn} onPress={() => { Keyboard.dismiss(); handleSaveWeight(); }}>
                     <Check size={16} color="#4F46E5" />
                     <Text style={styles.headerSaveText}>Save</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
+                  <TouchableOpacity style={styles.closeBtn} onPress={() => { Keyboard.dismiss(); onClose(); }}>
                     <X size={20} color="#64748B" />
                   </TouchableOpacity>
                 </View>
@@ -95,11 +96,12 @@ export function WeightLogModal({ visible, onClose }: WeightLogModalProps) {
               />
 
               {/* Submit Button */}
-              <TouchableOpacity style={styles.submitBtn} onPress={handleSaveWeight} activeOpacity={0.85}>
+              <TouchableOpacity style={styles.submitBtn} onPress={() => { Keyboard.dismiss(); handleSaveWeight(); }} activeOpacity={0.85}>
                 <Check size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
                 <Text style={styles.submitBtnText}>Save Scale Weight</Text>
               </TouchableOpacity>
             </View>
+            </TouchableWithoutFeedback>
           </KeyboardAvoidingView>
         </View>
       </TouchableWithoutFeedback>

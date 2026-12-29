@@ -1,6 +1,9 @@
 import * as Notifications from 'expo-notifications';
 import { NotificationSettings } from '../types/nutrition';
 import { TRIAL_REMINDER_ID } from './trialReminder';
+import { computeTrialEndingReminderDate } from './freeTier';
+
+export const TRIAL_ENDING_REMINDER_ID = 'calsnap-trial-ending-reminder';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -36,8 +39,46 @@ export async function scheduleTrialReminder(_when?: Date): Promise<void> {
   await cancelTrialReminder();
 }
 
+export async function scheduleTrialEndingReminder(trialDays: number = 7): Promise<boolean> {
+  try {
+    const hasPermission = await requestNotificationPermissions();
+    if (!hasPermission) return false;
+
+    try {
+      await Notifications.cancelScheduledNotificationAsync(TRIAL_ENDING_REMINDER_ID);
+    } catch {
+      // Ignore if not previously scheduled.
+    }
+
+    const { fireDate, daysBeforeEnd } = computeTrialEndingReminderDate(new Date(), trialDays);
+    await Notifications.scheduleNotificationAsync({
+      identifier: TRIAL_ENDING_REMINDER_ID,
+      content: {
+        title: `Your CalSnap AI Pro trial ends in ${daysBeforeEnd} ${daysBeforeEnd === 1 ? 'day' : 'days'}`,
+        body: 'Enjoying CalSnap AI? Nothing to do. You can manage or cancel anytime in Apple Subscriptions.',
+        sound: true,
+      },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.DATE,
+        date: fireDate,
+      },
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function scheduleMealReminders(settings: NotificationSettings): Promise<void> {
-  await Notifications.cancelAllScheduledNotificationsAsync();
+  try {
+    const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+    for (const item of scheduled) {
+      if (item.identifier === TRIAL_ENDING_REMINDER_ID) continue;
+      await Notifications.cancelScheduledNotificationAsync(item.identifier);
+    }
+  } catch {
+    await Notifications.cancelAllScheduledNotificationsAsync();
+  }
 
   if (!settings.master_enabled) return;
 

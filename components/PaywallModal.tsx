@@ -1,11 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, Modal, TouchableOpacity, ScrollView, StyleSheet, ActivityIndicator, Alert, Platform, Linking, Image, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { X, Check, Zap, ShieldCheck, Sparkles, Flame, Sliders, FileText, Calendar, ChevronLeft } from 'lucide-react-native';
+import { X, Check, Zap, ShieldCheck, Sparkles, Flame, Sliders, FileText, Calendar, ChevronLeft, Bell } from 'lucide-react-native';
 import Purchases, { PurchasesPackage } from 'react-native-purchases';
 import { useAppStore } from '../services/storage';
 import pricingConfig from '../config/pricing.json';
-import { paywallCopy, PaywallReason } from '../services/freeTier';
+import { paywallCopy, PaywallReason, resolvePaywallPricing, trialReminderDayOffset } from '../services/freeTier';
+import { scheduleTrialEndingReminder } from '../services/notifications';
 
 interface PaywallModalProps {
   visible: boolean;
@@ -37,6 +38,24 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
   const [loading, setLoading] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [packages, setPackages] = useState<{ monthly?: PurchasesPackage; annual?: PurchasesPackage }>({});
+  const pendingAlertRef = useRef<{ title: string; message: string } | null>(null);
+
+  const flushPendingAlert = () => {
+    const next = pendingAlertRef.current;
+    if (!next) return;
+    pendingAlertRef.current = null;
+    Alert.alert(next.title, next.message);
+  };
+
+  const closeWithAlert = (title: string, message: string) => {
+    if (embedded || Platform.OS !== 'ios') {
+      onClose();
+      setTimeout(() => Alert.alert(title, message), 350);
+      return;
+    }
+    pendingAlertRef.current = { title, message };
+    onClose();
+  };
 
   const setProfile = useAppStore((state) => state.setProfile);
   const meals = useAppStore((state) => state.meals);
@@ -98,15 +117,18 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
           const tier = prodId.includes('yearly') || prodId.includes('annual') || selectedPlan === 'annual' ? 'annual' : 'monthly';
           setProfile({ is_pro_subscriber: true, subscription_tier: tier });
           useAppStore.getState().commitPendingGoal();
-          const trialDays = selectedPlan === 'annual' ? pricingConfig.annual.trial_days : pricingConfig.monthly.trial_days;
+          const trialDays = selectedPlan === 'annual' ? pricing.annualTrialDays : pricing.monthlyTrialDays;
           const period = String(proEntitlement?.periodType || '');
-          Alert.alert(
+          const isTrial = period === 'TRIAL' || period === 'INTRO';
+          if (isTrial) {
+            scheduleTrialEndingReminder(trialDays).catch(() => {});
+          }
+          closeWithAlert(
             'Welcome to CalSnap AI Pro',
-            period === 'TRIAL' || period === 'INTRO'
+            isTrial
               ? `Your ${trialDays}-day free trial is now active. You will not be charged until the trial ends.`
               : 'CalSnap AI Pro is active.'
           );
-          onClose();
           return;
         } else {
           Alert.alert('Purchase Pending', 'Your purchase was completed, but Pro status is not active yet.');
@@ -135,8 +157,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
           const tier = prodId.includes('yearly') || prodId.includes('annual') ? 'annual' : 'monthly';
           setProfile({ is_pro_subscriber: true, subscription_tier: tier });
           useAppStore.getState().commitPendingGoal();
-          Alert.alert('Purchases Restored', 'Your CalSnap Pro access has been restored!');
-          onClose();
+          closeWithAlert('Purchases Restored', 'Your CalSnap Pro access has been restored!');
           return;
         }
       }
@@ -182,11 +203,76 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
   );
 
   const isTrialScreen = reason === 'free_logs_used' || reason === 'trial_required';
-  const annualPrice = packages.annual?.product.priceString || pricingConfig.annual.display_price;
-  const monthlyPrice = packages.monthly?.product.priceString || pricingConfig.monthly.display_price;
+  const pricing = resolvePaywallPricing(packages, pricingConfig);
+  const {
+    annualPrice,
+    monthlyPrice,
+    annualMonthlyEquivalent,
+    savingsPercent,
+    annualTrialDays,
+    monthlyTrialDays,
+  } = pricing;
+  const selectedTrialDays = selectedPlan === 'annual' ? annualTrialDays : monthlyTrialDays;
+  const reminderDay = trialReminderDayOffset(selectedTrialDays);
+  const daysBeforeEnd = Math.max(1, selectedTrialDays - reminderDay);
+  const selectedRateLabel = selectedPlan === 'annual'
+    ? (annualPrice ? `${annualPrice}/year` : 'your selected annual rate')
+    : (monthlyPrice ? `${monthlyPrice}/month` : 'your selected monthly rate');
+
+  const trialTimeline = (
+    <View style={[styles.timelineCard, isTrialScreen && { marginHorizontal: 20, marginTop: 18, marginBottom: 4, width: undefined }]}>
+      <Text style={styles.timelineHeading}>How your free trial works</Text>
+
+      <View style={styles.timelineRow}>
+        <View style={styles.timelineTrackCol}>
+          <View style={[styles.timelineDot, { backgroundColor: '#4F46E5' }]}>
+            <Check size={14} color="#FFFFFF" strokeWidth={3} />
+          </View>
+          <View style={styles.timelineLine} />
+        </View>
+        <View style={styles.timelineTextCol}>
+          <Text style={styles.timelineTitle}>Today — Full Pro access</Text>
+          <Text style={styles.timelineDesc}>Unlimited photo scans, barcode, portion & oil sliders, and exports. Nothing due today.</Text>
+        </View>
+      </View>
+
+      <View style={styles.timelineRow}>
+        <View style={styles.timelineTrackCol}>
+          <View style={[styles.timelineDot, { backgroundColor: '#F59E0B' }]}>
+            <Bell size={13} color="#FFFFFF" />
+          </View>
+          <View style={styles.timelineLine} />
+        </View>
+        <View style={styles.timelineTextCol}>
+          <Text style={styles.timelineTitle}>Day {reminderDay} — Trial reminder</Text>
+          <Text style={styles.timelineDesc}>
+            Get a reminder {daysBeforeEnd} {daysBeforeEnd === 1 ? 'day' : 'days'} before your trial ends (when notifications are enabled).
+          </Text>
+        </View>
+      </View>
+
+      <View style={styles.timelineRow}>
+        <View style={styles.timelineTrackCol}>
+          <View style={[styles.timelineDot, { backgroundColor: '#10B981' }]}>
+            <Sparkles size={13} color="#FFFFFF" />
+          </View>
+        </View>
+        <View style={[styles.timelineTextCol, { paddingBottom: 0 }]}>
+          <Text style={styles.timelineTitle}>Day {selectedTrialDays} — Billing starts</Text>
+          <Text style={styles.timelineDesc}>
+            Your plan starts at {selectedRateLabel} unless canceled anytime in Apple Subscriptions.
+          </Text>
+        </View>
+      </View>
+    </View>
+  );
   const priceLine = selectedPlan === 'annual'
-    ? `${pricingConfig.annual.trial_days} days free, then ${annualPrice} per year. Cancel anytime.`
-    : `${pricingConfig.monthly.trial_days} days free, then ${monthlyPrice} per month. Cancel anytime.`;
+    ? annualPrice
+      ? `${annualTrialDays} days free, then ${annualPrice} per year. Cancel anytime.`
+      : `${annualTrialDays} days free. Cancel anytime.`
+    : monthlyPrice
+      ? `${monthlyTrialDays} days free, then ${monthlyPrice} per month. Cancel anytime.`
+      : `${monthlyTrialDays} days free. Cancel anytime.`;
 
   if (isTrialScreen) {
     const calorieLine = locked && typeof calorieTarget === 'number' && calorieTarget > 0
@@ -214,21 +300,29 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
               />
             ) : null}
             {calorieLine ? <Text style={styles.trialHeadline}>{calorieLine}</Text> : null}
-            <Text style={styles.trialHeadline}>Start your 7-day free trial</Text>
+            <Text style={styles.trialHeadline}>Start your {selectedTrialDays}-day free trial</Text>
             <Text style={styles.trialSub}>You pay nothing today. Cancel anytime in Apple subscriptions.</Text>
             {locked ? null : (
-              <Text style={styles.trialSub}>A photo, barcode, Quick Add, or staple starts a 7-day free trial. You pay nothing today. Meals already saved stay on this phone.</Text>
+              <Text style={styles.trialSub}>A photo, barcode, Quick Add, or staple starts a {selectedTrialDays}-day free trial. You pay nothing today. Meals already saved stay on this phone.</Text>
             )}
+
+            {trialTimeline}
 
             <TouchableOpacity
               style={[styles.trialPlan, selectedPlan === 'annual' && styles.trialPlanOn]}
               onPress={() => setSelectedPlan('annual')}
               activeOpacity={0.9}
             >
-              <Text style={styles.trialPill}>7 DAYS FREE</Text>
-              <Text style={styles.trialPlanTitle}>Start for free and save 75%</Text>
-              <Text style={styles.trialPlanPrice}>{annualPrice} billed annually</Text>
-              <Text style={styles.trialPlanEq}>{pricingConfig.annual.monthly_equivalent}</Text>
+              <Text style={styles.trialPill}>{annualTrialDays} DAYS FREE</Text>
+              <Text style={styles.trialPlanTitle}>
+                {savingsPercent ? `Start for free and save ${savingsPercent}%` : 'Yearly Access'}
+              </Text>
+              <Text style={styles.trialPlanPrice}>
+                {annualPrice ? `${annualPrice} billed annually` : 'Loading price...'}
+              </Text>
+              {annualMonthlyEquivalent ? (
+                <Text style={styles.trialPlanEq}>{annualMonthlyEquivalent}</Text>
+              ) : null}
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -237,8 +331,10 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
               activeOpacity={0.9}
             >
               <Text style={styles.trialPlanTitle}>Monthly</Text>
-              <Text style={styles.trialPlanPrice}>{monthlyPrice}/mo</Text>
-              <Text style={styles.trialPlanEq}>7 days free</Text>
+              <Text style={styles.trialPlanPrice}>
+                {monthlyPrice ? `${monthlyPrice}/mo` : 'Loading price...'}
+              </Text>
+              <Text style={styles.trialPlanEq}>{monthlyTrialDays} days free</Text>
             </TouchableOpacity>
 
             <TouchableOpacity style={styles.trialCta} onPress={handleStartTrial} disabled={loading} activeOpacity={0.85}>
@@ -246,7 +342,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
                 <ActivityIndicator color="#FFFFFF" />
               ) : (
                 <>
-                  <Text style={styles.trialCtaTitle}>Start 7-Day Free Trial</Text>
+                  <Text style={styles.trialCtaTitle}>Start {selectedTrialDays}-Day Free Trial</Text>
                   <Text style={styles.trialCtaSub}>Nothing due today</Text>
                 </>
               )}
@@ -277,6 +373,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
         animationType="slide"
         presentationStyle="fullScreen"
         onRequestClose={locked ? () => {} : onClose}
+        onDismiss={flushPendingAlert}
       >
         {trialTree}
       </Modal>
@@ -291,6 +388,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
       animationType="slide"
       presentationStyle={logsAreUsed ? 'fullScreen' : 'pageSheet'}
       onRequestClose={logsAreUsed ? () => {} : onClose}
+      onDismiss={flushPendingAlert}
     >
       <View style={styles.container}>
         {!logsAreUsed && (
@@ -305,7 +403,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
             <View style={styles.badge}>
               <Sparkles size={14} color="#6366F1" />
               <Text style={styles.badgeText}>
-                {pricingConfig.paywall_badge || `🔥 ${pricingConfig.annual.trial_days}-Day Free Trial Included on All Plans`}
+                {pricingConfig.paywall_badge || `${pricingConfig.annual.trial_days}-Day Free Trial Included on All Plans`}
               </Text>
             </View>
           </View>
@@ -321,7 +419,10 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
           {/* High-Converting Value Callout Banner */}
           <View style={styles.coffeeBanner}>
             <Text style={styles.coffeeBannerText}>
-              {pricingConfig.coffee_callout || '☕ Less than a cup of coffee per month'} (<Text style={{ fontWeight: '900', color: '#4F46E5' }}>{pricingConfig.annual.monthly_equivalent}</Text>)
+              {pricingConfig.coffee_callout || 'Less than a cup of coffee per month'}
+              {annualMonthlyEquivalent ? (
+                <> (<Text style={{ fontWeight: '900', color: '#4F46E5' }}>{annualMonthlyEquivalent}</Text>)</>
+              ) : null}
             </Text>
           </View>
 
@@ -342,6 +443,9 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
             ))}
           </View>
 
+          {/* Trial Timeline */}
+          {trialTimeline}
+
           {/* Pricing Selection */}
           <View style={styles.plansContainer}>
             {/* Annual Option */}
@@ -351,23 +455,27 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
               activeOpacity={0.9}
             >
               <View style={styles.savingsTag}>
-                <Text style={styles.savingsTagText}>{pricingConfig.annual.savings_badge} (BEST VALUE)</Text>
+                <Text style={styles.savingsTagText}>
+                  {savingsPercent ? `SAVE ${savingsPercent}% (BEST VALUE)` : 'BEST VALUE'}
+                </Text>
               </View>
 
               <View style={styles.planHeader}>
                 <View>
                   <Text style={styles.planTitle}>Yearly Access</Text>
                   <Text style={styles.planSubtitle}>
-                    {packages.annual
-                      ? packages.annual.product.priceString + ' / year'
-                      : `${pricingConfig.annual.display_price} / year (${pricingConfig.annual.monthly_equivalent})`}
+                    {annualPrice
+                      ? annualMonthlyEquivalent
+                        ? `${annualPrice} / year (${annualMonthlyEquivalent})`
+                        : `${annualPrice} / year`
+                      : 'Loading price...'}
                   </Text>
                 </View>
                 <View style={[styles.radioCircle, selectedPlan === 'annual' && styles.selectedRadio]}>
                   {selectedPlan === 'annual' && <Check size={14} color="#FFF" />}
                 </View>
               </View>
-              <Text style={styles.trialNote}>Includes {pricingConfig.annual.trial_days}-Day Free Trial ($0.00 today)</Text>
+              <Text style={styles.trialNote}>Includes {annualTrialDays}-Day Free Trial (Nothing due today)</Text>
             </TouchableOpacity>
 
             {/* Monthly Option */}
@@ -380,16 +488,14 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
                 <View>
                   <Text style={styles.planTitle}>Monthly Plan</Text>
                   <Text style={styles.planSubtitle}>
-                    {packages.monthly
-                      ? packages.monthly.product.priceString + ' / month'
-                      : `${pricingConfig.monthly.display_price} / month`}
+                    {monthlyPrice ? `${monthlyPrice} / month` : 'Loading price...'}
                   </Text>
                 </View>
                 <View style={[styles.radioCircle, selectedPlan === 'monthly' && styles.selectedRadio]}>
                   {selectedPlan === 'monthly' && <Check size={14} color="#FFF" />}
                 </View>
               </View>
-              <Text style={styles.trialNote}>Includes {pricingConfig.monthly.trial_days}-Day Free Trial ($0.00 today)</Text>
+              <Text style={styles.trialNote}>Includes {monthlyTrialDays}-Day Free Trial (Nothing due today)</Text>
             </TouchableOpacity>
           </View>
 
@@ -407,7 +513,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
               <>
                 <Zap size={20} color="#FFF" style={{ marginRight: 8 }} />
                 <Text style={styles.ctaText}>
-                  Start {selectedPlan === 'annual' ? pricingConfig.annual.trial_days : pricingConfig.monthly.trial_days}-Day Free Trial
+                  Start {selectedTrialDays}-Day Free Trial
                 </Text>
               </>
             )}
@@ -417,8 +523,14 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
             <ShieldCheck size={16} color="#10B981" />
             <Text style={styles.guaranteeText}>
               {selectedPlan === 'annual'
-                ? `${pricingConfig.annual.trial_days} days free, then ${packages.annual?.product.priceString || pricingConfig.annual.display_price}/year (${pricingConfig.annual.monthly_equivalent}).`
-                : `${pricingConfig.monthly.trial_days} days free, then ${packages.monthly?.product.priceString || pricingConfig.monthly.display_price}/month.`}
+                ? annualPrice
+                  ? annualMonthlyEquivalent
+                    ? `${annualTrialDays} days free, then ${annualPrice}/year (${annualMonthlyEquivalent}).`
+                    : `${annualTrialDays} days free, then ${annualPrice}/year.`
+                  : `${annualTrialDays} days free. Cancel anytime in Apple subscriptions.`
+                : monthlyPrice
+                  ? `${monthlyTrialDays} days free, then ${monthlyPrice}/month.`
+                  : `${monthlyTrialDays} days free. Cancel anytime in Apple subscriptions.`}
             </Text>
           </View>
 

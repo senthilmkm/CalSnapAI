@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { Lock } from 'lucide-react-native';
 
 interface OilSliderProps {
   currentOilGrams: number;
@@ -22,9 +23,14 @@ export const OilSlider: React.FC<OilSliderProps> = ({ currentOilGrams, onChangeO
       <View style={[styles.headerRow, compact && styles.headerRowCompact]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Text style={[styles.title, compact && styles.titleCompact]}>
-            {compact ? 'Cooking oil' : '🫒 Cooking Oil & Sauces'}
+            {compact ? 'Cooking oil' : 'Cooking Oil & Sauces'}
           </Text>
-          {!isPro && <Text style={styles.lockBadge}>🔒 PRO</Text>}
+          {!isPro && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+              <Lock size={11} color="#4F46E5" />
+              <Text style={styles.lockBadge}>PRO</Text>
+            </View>
+          )}
         </View>
         {!compact && (
           <Text style={styles.badge}>{currentOilGrams}g oil ({currentOilGrams * 9} kcal)</Text>

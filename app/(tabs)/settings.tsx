@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Switch, StyleSheet, Alert, TextInput, Modal, Platform, ActivityIndicator, Linking } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Switch, StyleSheet, Alert, TextInput, Modal, Platform, ActivityIndicator, Linking, Keyboard } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { User, Bell, Trash2, Sparkles, Smartphone, Target, Calculator, Info, Globe, Clock, ShieldAlert, X, Check, Scale } from 'lucide-react-native';
 import * as AppleAuthentication from 'expo-apple-authentication';
@@ -261,11 +261,36 @@ export default function SettingsScreen() {
   const handleShowAccountBenefits = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     Alert.alert(
-      '💡 Benefits of Signing In',
-      '• 🍏 Account Identity: Link your verified Apple ID email to your CalSnap profile.\n\n' +
-      '• 🔥 Streak and goals: Keep your streak and calorie goals with your account.\n\n' +
-      '• 👑 CalSnap Pro License: Restore and access your Pro subscription seamlessly across Apple devices.'
+      'Benefits of Signing In',
+      '• Account Identity: Link your verified Apple ID email to your CalSnap profile.\n\n' +
+      '• Streak & Goals: Keep your streak and calorie goals tied to your account.\n\n' +
+      '• CalSnap Pro License: Restore and access your Pro subscription seamlessly across Apple devices.'
     );
+  };
+
+  const handleConfirmSignOut = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    Alert.alert(
+      'Sign Out?',
+      'You will stay on this device as a guest. Your saved meals and subscription remain intact.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Sign Out', style: 'destructive', onPress: () => signOut() },
+      ]
+    );
+  };
+
+  const openLegalLink = async (url: string, label: string) => {
+    try {
+      const supported = await Linking.canOpenURL(url);
+      if (supported) {
+        await Linking.openURL(url);
+        return;
+      }
+    } catch {
+      // fall through
+    }
+    Alert.alert(label, `Visit ${url}`);
   };
 
   const getActivePlanLabel = () => formatActivePlanLabel(profile, pricingConfig);
@@ -297,12 +322,19 @@ export default function SettingsScreen() {
   };
 
   return (
-    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: '#F8FAFC' }}>
-      <ScrollView style={styles.container} contentContainerStyle={styles.contentContainer} showsVerticalScrollIndicator={false}>
+    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: '#F2F2F7' }}>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.contentContainer}
+        showsVerticalScrollIndicator={false}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
+      >
       <Text style={styles.screenTitle}>Settings</Text>
       <Text style={styles.screenSubtitle}>Manage notifications, account security, and history retention.</Text>
 
       {/* Account & Login Section */}
+      <Text style={styles.sectionGroupLabel}>Account</Text>
       <View style={styles.sectionCard}>
         <View style={styles.sectionHeaderRow}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
@@ -348,7 +380,7 @@ export default function SettingsScreen() {
           )
         ) : (
           <View>
-            <TouchableOpacity style={styles.signOutBtn} onPress={signOut} activeOpacity={0.85}>
+            <TouchableOpacity style={styles.signOutBtn} onPress={handleConfirmSignOut} activeOpacity={0.85}>
               <Text style={styles.signOutText}>Sign Out Account</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.deleteAccountBtn} onPress={handleDeleteAccount} activeOpacity={0.85}>
@@ -360,7 +392,7 @@ export default function SettingsScreen() {
         {/* AI Data Sharing Consent Control (Apple Guideline 5.1.1(i) / 5.1.2(i)) */}
         <View style={[styles.settingRow, { marginTop: 14, borderBottomWidth: 0, paddingBottom: 0 }]}>
           <View style={{ flex: 1, paddingRight: 10 }}>
-            <Text style={styles.rowLabel}>🤖 AI Data Processing Consent</Text>
+            <Text style={styles.rowLabel}>AI Data Processing Consent</Text>
             <Text style={styles.rowSub}>Allows sending food photos & notes to Google Gemini AI for calculation.</Text>
           </View>
           <Switch
@@ -372,6 +404,7 @@ export default function SettingsScreen() {
       </View>
 
       {/* Daily Nutrition & Calorie Goals */}
+      <Text style={styles.sectionGroupLabel}>Goals</Text>
       <View style={styles.sectionCard}>
         <View style={styles.sectionHeaderRow}>
           <Target size={20} color="#10B981" />
@@ -396,6 +429,18 @@ export default function SettingsScreen() {
                 returnKeyType="done"
               />
               <Text style={styles.inlineCalorieUnit}>kcal</Text>
+              {directCalorieInput.trim() !== String(goals.daily_calories) ? (
+                <TouchableOpacity
+                  style={styles.inlineSavePill}
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    handleDirectCalorieSubmitOrBlur();
+                  }}
+                  activeOpacity={0.85}
+                >
+                  <Text style={styles.inlineSavePillText}>Save</Text>
+                </TouchableOpacity>
+              ) : null}
             </View>
             <Text style={[styles.goalStatLabel, calorieInputError ? styles.goalStatLabelError : null]}>
               {calorieInputError || 'Daily Target (Tap to edit)'}
@@ -410,13 +455,13 @@ export default function SettingsScreen() {
 
         <View style={styles.macroPillsRow}>
           <View style={styles.macroPill}>
-            <Text style={styles.macroPillText}>🍗 {goals.daily_protein_g}g Protein</Text>
+            <Text style={styles.macroPillText}>{goals.daily_protein_g}g Protein</Text>
           </View>
           <View style={styles.macroPill}>
-            <Text style={styles.macroPillText}>🍚 {goals.daily_carbs_g}g Carbs</Text>
+            <Text style={styles.macroPillText}>{goals.daily_carbs_g}g Carbs</Text>
           </View>
           <View style={styles.macroPill}>
-            <Text style={styles.macroPillText}>🥑 {goals.daily_fat_g}g Fat</Text>
+            <Text style={styles.macroPillText}>{goals.daily_fat_g}g Fat</Text>
           </View>
         </View>
 
@@ -426,22 +471,23 @@ export default function SettingsScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* Cultural Cuisine & Flavor Profile Selector */}
+      {/* Preferences: Cultural Cuisine + Units & Fasting */}
+      <Text style={styles.sectionGroupLabel}>Preferences</Text>
       <View style={styles.sectionCard}>
         <View style={styles.sectionHeaderRow}>
-          <Globe size={20} color="#6366F1" />
-          <Text style={styles.sectionTitle}>Cultural Cuisine & Flavor Profile</Text>
+          <Globe size={18} color="#6366F1" />
+          <Text style={styles.sectionTitle}>Cuisine & Flavor Profile</Text>
         </View>
         <Text style={styles.retentionLabel}>
           Guides AI vision on local cooking oil, ghee, and regional ingredient defaults:
         </Text>
         <View style={styles.retentionPillRow}>
           {[
-            { label: '🌐 Standard', val: 'Standard' },
-            { label: '🍛 Indian Homestyle', val: 'Indian Homestyle' },
-            { label: '🥢 East Asian', val: 'East Asian' },
-            { label: '🥙 Middle Eastern', val: 'Middle Eastern' },
-            { label: '🌮 Latin American', val: 'Latin American' },
+            { label: 'Standard', val: 'Standard' },
+            { label: 'Indian Homestyle', val: 'Indian Homestyle' },
+            { label: 'East Asian', val: 'East Asian' },
+            { label: 'Middle Eastern', val: 'Middle Eastern' },
+            { label: 'Latin American', val: 'Latin American' },
           ].map((preset) => {
             const isSelected = (goals.cultural_preset || 'Standard') === preset.val;
             return (
@@ -461,12 +507,11 @@ export default function SettingsScreen() {
             );
           })}
         </View>
-      </View>
 
-      {/* Preferred Units & Intermittent Fasting Schedule */}
-      <View style={styles.sectionCard}>
+        <View style={styles.groupInnerDivider} />
+
         <View style={styles.sectionHeaderRow}>
-          <Scale size={20} color="#059669" />
+          <Scale size={18} color="#059669" />
           <Text style={styles.sectionTitle}>Units & Fasting Schedule</Text>
         </View>
 
@@ -521,6 +566,7 @@ export default function SettingsScreen() {
       </View>
 
       {/* Subscription Card */}
+      <Text style={styles.sectionGroupLabel}>Subscription</Text>
       <View style={styles.sectionCard}>
         <View style={styles.sectionHeaderRow}>
           <Sparkles size={20} color="#6366F1" />
@@ -554,6 +600,7 @@ export default function SettingsScreen() {
       </View>
 
       {/* Notifications & Reminders Controls */}
+      <Text style={styles.sectionGroupLabel}>Reminders</Text>
       <View style={styles.sectionCard}>
         <View style={styles.sectionHeaderRow}>
           <Bell size={20} color="#4F46E5" />
@@ -569,14 +616,15 @@ export default function SettingsScreen() {
           <>
             <View style={styles.settingRow}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.rowLabel}>🍳 Breakfast Reminder</Text>
+                <Text style={styles.rowLabel}>Breakfast Reminder</Text>
                 <TouchableOpacity
                   onPress={() => handleOpenTimePicker('breakfast', notifications.breakfast_time || '08:30')}
                   activeOpacity={0.7}
-                  style={{ marginTop: 2 }}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}
                 >
+                  <Clock size={12} color="#4F46E5" />
                   <Text style={[styles.rowSub, { color: '#4F46E5', fontWeight: '700' }]}>
-                    ⏰ Set for {notifications.breakfast_time || '08:30'} (Tap to change)
+                    Set for {notifications.breakfast_time || '08:30'} (Tap to change)
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -585,14 +633,15 @@ export default function SettingsScreen() {
 
             <View style={styles.settingRow}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.rowLabel}>🥗 Lunch Reminder</Text>
+                <Text style={styles.rowLabel}>Lunch Reminder</Text>
                 <TouchableOpacity
                   onPress={() => handleOpenTimePicker('lunch', notifications.lunch_time || '13:00')}
                   activeOpacity={0.7}
-                  style={{ marginTop: 2 }}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}
                 >
+                  <Clock size={12} color="#4F46E5" />
                   <Text style={[styles.rowSub, { color: '#4F46E5', fontWeight: '700' }]}>
-                    ⏰ Set for {notifications.lunch_time || '13:00'} (Tap to change)
+                    Set for {notifications.lunch_time || '13:00'} (Tap to change)
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -601,14 +650,15 @@ export default function SettingsScreen() {
 
             <View style={styles.settingRow}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.rowLabel}>🍲 Dinner Reminder</Text>
+                <Text style={styles.rowLabel}>Dinner Reminder</Text>
                 <TouchableOpacity
                   onPress={() => handleOpenTimePicker('dinner', notifications.dinner_time || '19:30')}
                   activeOpacity={0.7}
-                  style={{ marginTop: 2 }}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}
                 >
+                  <Clock size={12} color="#4F46E5" />
                   <Text style={[styles.rowSub, { color: '#4F46E5', fontWeight: '700' }]}>
-                    ⏰ Set for {notifications.dinner_time || '19:30'} (Tap to change)
+                    Set for {notifications.dinner_time || '19:30'} (Tap to change)
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -617,7 +667,7 @@ export default function SettingsScreen() {
 
             <View style={styles.settingRow}>
               <View style={{ flex: 1, paddingRight: 10 }}>
-                <Text style={styles.rowLabel}>🔥 Streak Saver Alert</Text>
+                <Text style={styles.rowLabel}>Streak Saver Alert</Text>
                 <Text style={styles.rowSub}>Notifies at 8:00 PM if no dinner logged</Text>
               </View>
               <Switch value={notifications.streak_protection_alert} onValueChange={handleToggleStreakProtection} trackColor={{ false: '#CBD5E1', true: '#4F46E5' }} />
@@ -627,6 +677,7 @@ export default function SettingsScreen() {
       </View>
 
       {/* History Retention & Cleanup Slider */}
+      <Text style={styles.sectionGroupLabel}>Storage & History</Text>
       <View style={styles.sectionCard}>
         <View style={styles.sectionHeaderRow}>
           <Trash2 size={20} color="#EF4444" />
@@ -668,8 +719,21 @@ export default function SettingsScreen() {
       {/* FAQ Accordion Section */}
       <FAQAccordion />
 
-      {/* App Version & Build Footer */}
+      {/* App Version & Legal Footer */}
       <View style={styles.footerContainer}>
+        <View style={styles.legalLinksRow}>
+          <TouchableOpacity onPress={() => openLegalLink('https://senthilmkm.github.io/CalSnapAI/privacy.html', 'Privacy Policy')}>
+            <Text style={styles.legalLinkText}>Privacy Policy</Text>
+          </TouchableOpacity>
+          <Text style={styles.legalDot}>·</Text>
+          <TouchableOpacity onPress={() => openLegalLink('https://senthilmkm.github.io/CalSnapAI/terms.html', 'Terms of Use')}>
+            <Text style={styles.legalLinkText}>Terms</Text>
+          </TouchableOpacity>
+          <Text style={styles.legalDot}>·</Text>
+          <TouchableOpacity onPress={() => openLegalLink('https://senthilmkm.github.io/CalSnapAI/support.html', 'Support')}>
+            <Text style={styles.legalLinkText}>Support</Text>
+          </TouchableOpacity>
+        </View>
         <Text style={styles.footerAppText}>
           CalSnap AI v{Application.nativeApplicationVersion || '1.5.0'}
           {Application.nativeBuildVersion ? ` (Build #${Application.nativeBuildVersion})` : ''}
@@ -763,15 +827,15 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F2F2F7',
   },
   contentContainer: {
-    padding: 20,
+    paddingHorizontal: 16,
     paddingTop: 12,
     paddingBottom: 140,
   },
   screenTitle: {
-    fontSize: 26,
+    fontSize: 28,
     fontWeight: '900',
     color: '#0F172A',
   },
@@ -779,15 +843,27 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#64748B',
     marginTop: 4,
-    marginBottom: 20,
+    marginBottom: 18,
+  },
+  sectionGroupLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#64748B',
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    marginLeft: 6,
+    marginBottom: 6,
   },
   sectionCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 18,
-    marginBottom: 16,
-    borderWidth: 1.5,
-    borderColor: '#CBD5E1',
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 20,
+  },
+  groupInnerDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: '#E2E8F0',
+    marginVertical: 16,
   },
   sectionHeaderRow: {
     flexDirection: 'row',
@@ -1282,5 +1358,33 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '800',
     color: '#FFFFFF',
+  },
+  inlineSavePill: {
+    marginLeft: 6,
+    backgroundColor: '#4F46E5',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 10,
+  },
+  inlineSavePillText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  legalLinksRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginBottom: 8,
+  },
+  legalLinkText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#4F46E5',
+  },
+  legalDot: {
+    fontSize: 12,
+    color: '#94A3B8',
   },
 });

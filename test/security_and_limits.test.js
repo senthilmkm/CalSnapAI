@@ -201,12 +201,12 @@ validTimes.forEach((t) => assert.strictEqual(TIME_REGEX.test(t), true, `Expected
 invalidTimes.forEach((t) => assert.strictEqual(TIME_REGEX.test(t), false, `Expected invalid: ${t}`));
 console.log('✅ PASSED: 24h reminder time regex properly accepts valid and rejects malformed times.\n');
 
-// Test 10: Clear Subscription Plan Tier Labeling
+// Test 10: Clear Subscription Plan Tier Labeling (currency-agnostic for localized storefronts)
 console.log('Test 10: Subscription tier formats clearly distinguish Annual vs Monthly vs Free');
 assert.strictEqual(getActivePlanLabel({ is_pro_subscriber: false }, pricing), pricing.free_tier.label);
-assert.strictEqual(getActivePlanLabel({ is_pro_subscriber: true, subscription_tier: 'annual' }, pricing), `🎉 Active Plan: CalSnap AI Pro Annual (${pricing.annual.display_price}/year)`);
-assert.strictEqual(getActivePlanLabel({ is_pro_subscriber: true, subscription_tier: 'monthly' }, pricing), `🎉 Active Plan: CalSnap AI Pro Monthly (${pricing.monthly.display_price}/month)`);
-assert.strictEqual(getActivePlanLabel({ is_pro_subscriber: true }, pricing), '🎉 Active Plan: CalSnap AI Pro (Unlimited AI Scans)');
+assert.strictEqual(getActivePlanLabel({ is_pro_subscriber: true, subscription_tier: 'annual' }, pricing), 'Active Plan: CalSnap AI Pro Annual');
+assert.strictEqual(getActivePlanLabel({ is_pro_subscriber: true, subscription_tier: 'monthly' }, pricing), 'Active Plan: CalSnap AI Pro Monthly');
+assert.strictEqual(getActivePlanLabel({ is_pro_subscriber: true }, pricing), 'Active Plan: CalSnap AI Pro (Unlimited AI Scans)');
 console.log('✅ PASSED: Subscription tier labels clearly show exact plan with zero ambiguity.\n');
 
 // Test 11: Pro Upgrade Banner Visibility strictly respects is_pro_subscriber entitlement
