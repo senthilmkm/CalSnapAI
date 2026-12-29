@@ -8,6 +8,17 @@ import pricingConfig from '../config/pricing.json';
 import { paywallCopy, PaywallReason, resolvePaywallPricing, trialReminderDayOffset } from '../services/freeTier';
 import { scheduleTrialEndingReminder } from '../services/notifications';
 
+interface PlanSummary {
+  daily_calories: number;
+  daily_protein_g: number;
+  daily_carbs_g: number;
+  daily_fat_g: number;
+  weight_goal?: string;
+  target_weight_lbs?: number;
+  weight_unit?: 'lbs' | 'kg';
+  target_date?: string;
+}
+
 interface PaywallModalProps {
   visible: boolean;
   onClose: () => void;
@@ -15,6 +26,7 @@ interface PaywallModalProps {
   locked?: boolean;
   embedded?: boolean;
   calorieTarget?: number;
+  planSummary?: PlanSummary;
   onChangeAnswers?: () => void;
 }
 
@@ -28,6 +40,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
   locked = false,
   embedded = false,
   calorieTarget,
+  planSummary,
   onChangeAnswers,
 }) => {
   const insets = useSafeAreaInsets();
@@ -275,9 +288,30 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
       : `${monthlyTrialDays} days free. Cancel anytime.`;
 
   if (isTrialScreen) {
-    const calorieLine = locked && typeof calorieTarget === 'number' && calorieTarget > 0
+    const calorieLine = !planSummary && locked && typeof calorieTarget === 'number' && calorieTarget > 0
       ? `Your target is ${Math.round(calorieTarget).toLocaleString('en-US')} calories a day.`
       : null;
+
+    const formatPlanTargetDate = (dateStr?: string) => {
+      if (!dateStr) return '';
+      const parts = dateStr.split('-').map(Number);
+      if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return '';
+      const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+      return dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    };
+
+    const planGoalWeightLabel = (() => {
+      if (!planSummary || planSummary.weight_goal === 'Maintain' || !planSummary.target_weight_lbs) return '';
+      const isKg = planSummary.weight_unit === 'kg';
+      const val = isKg
+        ? Math.round((planSummary.target_weight_lbs / 2.20462) * 10) / 10
+        : Math.round(planSummary.target_weight_lbs * 10) / 10;
+      const dateLabel = formatPlanTargetDate(planSummary.target_date);
+      return dateLabel
+        ? `Goal: ${val} ${isKg ? 'kg' : 'lbs'} by ${dateLabel}`
+        : `Goal: ${val} ${isKg ? 'kg' : 'lbs'}`;
+    })();
+
     const trialTree = (
         <View style={styles.container}>
           {locked ? null : (
@@ -291,13 +325,52 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
             </TouchableOpacity>
           )}
           <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.trialScroll, { paddingBottom: 16 }]} showsVerticalScrollIndicator={false}>
-            <View style={{ height: insets.top + (locked ? 24 : 52) }} />
+            <View style={{ height: insets.top + (locked ? 16 : 52) }} />
             {!locked && savedPhoto?.image_uri ? (
               <Image
                 source={{ uri: savedPhoto.image_uri }}
                 style={[styles.trialPhoto, { height: trialPhotoHeight }]}
                 resizeMode="contain"
               />
+            ) : null}
+            {locked && planSummary && planSummary.daily_calories > 0 ? (
+              <View style={styles.customPlanCard}>
+                <View style={styles.customPlanHeader}>
+                  <View style={styles.customPlanBadge}>
+                    <Sparkles size={13} color="#4F46E5" />
+                    <Text style={styles.customPlanBadgeText}>YOUR CUSTOM PLAN</Text>
+                  </View>
+                  {planSummary.weight_goal ? (
+                    <Text style={styles.customPlanGoalTag}>{planSummary.weight_goal}</Text>
+                  ) : null}
+                </View>
+                <View style={styles.customPlanCalRow}>
+                  <Text style={styles.customPlanCals}>
+                    {Math.round(planSummary.daily_calories).toLocaleString('en-US')}
+                  </Text>
+                  <Text style={styles.customPlanCalUnit}>kcal / day</Text>
+                </View>
+                <View style={styles.customPlanMacrosRow}>
+                  <View style={[styles.customPlanMacroPill, { backgroundColor: '#ECFDF5' }]}>
+                    <Text style={[styles.customPlanMacroVal, { color: '#047857' }]}>{Math.round(planSummary.daily_protein_g)}g</Text>
+                    <Text style={styles.customPlanMacroLbl}>Protein</Text>
+                  </View>
+                  <View style={[styles.customPlanMacroPill, { backgroundColor: '#FFFBEB' }]}>
+                    <Text style={[styles.customPlanMacroVal, { color: '#B45309' }]}>{Math.round(planSummary.daily_carbs_g)}g</Text>
+                    <Text style={styles.customPlanMacroLbl}>Carbs</Text>
+                  </View>
+                  <View style={[styles.customPlanMacroPill, { backgroundColor: '#EEF2FF' }]}>
+                    <Text style={[styles.customPlanMacroVal, { color: '#4338CA' }]}>{Math.round(planSummary.daily_fat_g)}g</Text>
+                    <Text style={styles.customPlanMacroLbl}>Fat</Text>
+                  </View>
+                </View>
+                {planGoalWeightLabel ? (
+                  <View style={styles.customPlanDateRow}>
+                    <Calendar size={13} color="#059669" />
+                    <Text style={styles.customPlanDateText}>{planGoalWeightLabel}</Text>
+                  </View>
+                ) : null}
+              </View>
             ) : null}
             {calorieLine ? <Text style={styles.trialHeadline}>{calorieLine}</Text> : null}
             <Text style={styles.trialHeadline}>Start your {selectedTrialDays}-day free trial</Text>
@@ -566,6 +639,92 @@ const styles = StyleSheet.create({
     width: '100%',
     height: 280,
     backgroundColor: '#F8FAFC',
+  },
+  customPlanCard: {
+    marginHorizontal: 20,
+    marginTop: 4,
+    backgroundColor: '#F8FAFC',
+    borderRadius: 20,
+    padding: 16,
+    borderWidth: 1.5,
+    borderColor: '#C7D2FE',
+  },
+  customPlanHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  customPlanBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#EEF2FF',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 10,
+  },
+  customPlanBadgeText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#4F46E5',
+    letterSpacing: 0.4,
+  },
+  customPlanGoalTag: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  customPlanCalRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 6,
+    marginBottom: 12,
+  },
+  customPlanCals: {
+    fontSize: 34,
+    fontWeight: '900',
+    color: '#0F172A',
+  },
+  customPlanCalUnit: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#64748B',
+  },
+  customPlanMacrosRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  customPlanMacroPill: {
+    flex: 1,
+    borderRadius: 12,
+    paddingVertical: 8,
+    paddingHorizontal: 8,
+    alignItems: 'center',
+  },
+  customPlanMacroVal: {
+    fontSize: 15,
+    fontWeight: '900',
+  },
+  customPlanMacroLbl: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#64748B',
+    marginTop: 1,
+  },
+  customPlanDateRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 10,
+    paddingTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: '#E2E8F0',
+  },
+  customPlanDateText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#047857',
   },
   trialHeadline: {
     fontSize: 28,

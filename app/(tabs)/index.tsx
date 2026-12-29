@@ -2,7 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import pricingConfig from '../../config/pricing.json';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Image, Alert, AppState } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Flame, ChevronRight, ChevronLeft, ChevronDown, ChevronUp, Calendar, Zap, ShieldCheck, Sparkles, Target, Snowflake, Lock, Sunrise, Sun, Moon, Utensils } from 'lucide-react-native';
+import { router } from 'expo-router';
+import { Flame, ChevronRight, ChevronLeft, ChevronDown, ChevronUp, Calendar, Zap, ShieldCheck, Sparkles, Target, Snowflake, Lock, Sunrise, Sun, Moon, Utensils, Camera } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useAppStore } from '../../services/storage';
 import { MacroRing } from '../../components/MacroRing';
@@ -677,10 +678,69 @@ export default function TodayDashboardScreen() {
           )}
         </View>
 
+        {meals.length > 0 && meals.length < 3 ? (
+          <View style={styles.starterCard}>
+            <View style={styles.starterHeaderRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.starterTitle}>Starter habit: {meals.length} of 3 meals logged</Text>
+                <Text style={styles.starterSub}>Log {3 - meals.length} more {3 - meals.length === 1 ? 'meal' : 'meals'} to build your daily nutrition trend.</Text>
+              </View>
+              <TouchableOpacity
+                style={styles.starterSnapBtn}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  router.navigate('/(tabs)/snap');
+                }}
+                activeOpacity={0.85}
+              >
+                <Camera size={14} color="#FFFFFF" />
+                <Text style={styles.starterSnapBtnText}>Snap</Text>
+              </TouchableOpacity>
+            </View>
+            <View style={styles.starterSegments}>
+              {[0, 1, 2].map((idx) => (
+                <View
+                  key={idx}
+                  style={[styles.starterSegment, idx < meals.length && styles.starterSegmentOn]}
+                />
+              ))}
+            </View>
+          </View>
+        ) : null}
+
         {todayMeals.length === 0 ? (
           <View style={styles.emptyCard}>
-            <Text style={styles.emptyTitle}>No meals logged yet for this date</Text>
-            <Text style={styles.emptySub}>Tap the camera button below to snap your plate in 1 second!</Text>
+            <Text style={styles.emptyTitle}>
+              {meals.length === 0 ? 'Ready for your first meal scan?' : 'No meals logged yet for this date'}
+            </Text>
+            <Text style={styles.emptySub}>
+              {meals.length === 0
+                ? 'Snap a photo of your plate to see calories, protein, carbs, and fat in seconds.'
+                : 'Tap below to snap a photo or quick-add calories.'}
+            </Text>
+            <TouchableOpacity
+              style={styles.emptyPrimaryBtn}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                router.navigate('/(tabs)/snap');
+              }}
+              activeOpacity={0.85}
+            >
+              <Camera size={17} color="#FFFFFF" />
+              <Text style={styles.emptyPrimaryBtnText}>
+                {meals.length === 0 ? 'Snap Your First Meal' : 'Snap a Meal'}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.emptySecondaryBtn}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                setQuickAddVisible(true);
+              }}
+              activeOpacity={0.75}
+            >
+              <Text style={styles.emptySecondaryBtnText}>Or Quick Add calories</Text>
+            </TouchableOpacity>
           </View>
         ) : (
           (['Breakfast', 'Lunch', 'Dinner', 'Snack'] as const).map((mealType) => {
@@ -1176,6 +1236,83 @@ const styles = StyleSheet.create({
     color: '#64748B',
     textAlign: 'center',
     marginTop: 6,
+    lineHeight: 18,
+  },
+  emptyPrimaryBtn: {
+    marginTop: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: '#4F46E5',
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 14,
+    width: '100%',
+  },
+  emptyPrimaryBtnText: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  emptySecondaryBtn: {
+    marginTop: 8,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+  },
+  emptySecondaryBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#4F46E5',
+  },
+  starterCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 12,
+  },
+  starterHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 10,
+  },
+  starterTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  starterSub: {
+    fontSize: 12,
+    color: '#64748B',
+    marginTop: 2,
+  },
+  starterSnapBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#4F46E5',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  starterSnapBtnText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  starterSegments: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  starterSegment: {
+    flex: 1,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#E2E8F0',
+  },
+  starterSegmentOn: {
+    backgroundColor: '#4F46E5',
   },
   mealGroupCard: {
     backgroundColor: '#FFFFFF',

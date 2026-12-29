@@ -162,8 +162,20 @@ export function HardPaywallGate() {
   } else if (hydrated && route === 'intro') {
     screen = <FirstOpenDemo onContinue={() => setLocal('questions')} />;
   } else if (hydrated && route === 'paywall') {
-    const target = profile.pending_goal?.daily_calories
-      || (profile.has_completed_onboarding ? goals.daily_calories : 0);
+    const sourceGoal = profile.pending_goal || (profile.has_completed_onboarding ? goals : null);
+    const target = sourceGoal?.daily_calories || 0;
+    const planSummary = sourceGoal && sourceGoal.daily_calories > 0
+      ? {
+          daily_calories: sourceGoal.daily_calories,
+          daily_protein_g: sourceGoal.daily_protein_g,
+          daily_carbs_g: sourceGoal.daily_carbs_g,
+          daily_fat_g: sourceGoal.daily_fat_g,
+          weight_goal: sourceGoal.weight_goal,
+          target_weight_lbs: sourceGoal.target_weight_lbs,
+          weight_unit: sourceGoal.weight_unit,
+          target_date: sourceGoal.target_date,
+        }
+      : undefined;
     screen = (
       <PaywallModal
         visible
@@ -171,6 +183,7 @@ export function HardPaywallGate() {
         locked
         reason="trial_required"
         calorieTarget={target}
+        planSummary={planSummary}
         onChangeAnswers={() => {
           useAppStore.getState().clearGoalForRetry();
           setLocal('questions');
