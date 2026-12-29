@@ -735,7 +735,7 @@ export default function SettingsScreen() {
           </TouchableOpacity>
         </View>
         <Text style={styles.footerAppText}>
-          CalSnap AI v{Application.nativeApplicationVersion || '1.5.0'}
+          CalSnap AI v{Application.nativeApplicationVersion || '1.6.0'}
           {Application.nativeBuildVersion ? ` (Build #${Application.nativeBuildVersion})` : ''}
         </Text>
       </View>
