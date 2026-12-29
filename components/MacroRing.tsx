@@ -1,6 +1,8 @@
-import React from 'react';
-import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { View, Text, StyleSheet, useWindowDimensions, Animated, Easing } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
+
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 interface MacroRingProps {
   currentCalories: number;
@@ -49,9 +51,54 @@ export const MacroRing: React.FC<MacroRingProps> = ({
   const safeCurrentCarbs = Math.max(0, carbsG || 0);
   const progressCarbs = Math.min(1, Math.max(0, safeCurrentCarbs / safeTargetCarbs));
 
-  const strokeDashoffsetCal = circCal * (1 - progressCal);
-  const strokeDashoffsetProtein = circProtein * (1 - progressProtein);
-  const strokeDashoffsetCarbs = circCarbs * (1 - progressCarbs);
+  const animCal = useRef(new Animated.Value(progressCal)).current;
+  const animProtein = useRef(new Animated.Value(progressProtein)).current;
+  const animCarbs = useRef(new Animated.Value(progressCarbs)).current;
+  const didMountRef = useRef(false);
+
+  useEffect(() => {
+    if (!didMountRef.current) {
+      didMountRef.current = true;
+      animCal.setValue(0);
+      animProtein.setValue(0);
+      animCarbs.setValue(0);
+    }
+    const animation = Animated.parallel([
+      Animated.timing(animCal, {
+        toValue: progressCal,
+        duration: 550,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: false,
+      }),
+      Animated.timing(animProtein, {
+        toValue: progressProtein,
+        duration: 600,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: false,
+      }),
+      Animated.timing(animCarbs, {
+        toValue: progressCarbs,
+        duration: 650,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: false,
+      }),
+    ]);
+    animation.start();
+    return () => animation.stop();
+  }, [progressCal, progressProtein, progressCarbs, animCal, animProtein, animCarbs]);
+
+  const strokeDashoffsetCal = animCal.interpolate({
+    inputRange: [0, 1],
+    outputRange: [circCal, 0],
+  });
+  const strokeDashoffsetProtein = animProtein.interpolate({
+    inputRange: [0, 1],
+    outputRange: [circProtein, 0],
+  });
+  const strokeDashoffsetCarbs = animCarbs.interpolate({
+    inputRange: [0, 1],
+    outputRange: [circCarbs, 0],
+  });
 
   const isOverGoal = safeCurrentCal > safeTargetCal;
   const diffCals = Math.abs(safeTargetCal - safeCurrentCal);
@@ -78,7 +125,7 @@ export const MacroRing: React.FC<MacroRingProps> = ({
           strokeWidth={strokeWidth}
           fill="none"
         />
-        <Circle
+        <AnimatedCircle
           cx={center}
           cy={center}
           r={radiusCal}
@@ -100,7 +147,7 @@ export const MacroRing: React.FC<MacroRingProps> = ({
           strokeWidth={strokeWidth}
           fill="none"
         />
-        <Circle
+        <AnimatedCircle
           cx={center}
           cy={center}
           r={radiusProtein}
@@ -122,7 +169,7 @@ export const MacroRing: React.FC<MacroRingProps> = ({
           strokeWidth={strokeWidth}
           fill="none"
         />
-        <Circle
+        <AnimatedCircle
           cx={center}
           cy={center}
           r={radiusCarbs}
